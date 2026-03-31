@@ -1,0 +1,67 @@
+import { useState, useEffect, useCallback } from 'react';
+import Toast from 'react-native-toast-message';
+import { GameRepository, GameWithRelations } from '../repositories/GameRepository';
+
+type SortBy = 'newest' | 'oldest' | 'hardest';
+
+export function useGalleryViewModel() {
+  const [allGames, setAllGames] = useState<GameWithRelations[]>([]);
+  const [sortBy, setSortBy] = useState<SortBy>('newest');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedGame, setSelectedGame] = useState<GameWithRelations | null>(null);
+
+  const loadGames = useCallback(async () => {
+    const games = await GameRepository.getAllGames();
+    setAllGames(games);
+  }, []);
+
+  useEffect(() => {
+    loadGames();
+  }, [loadGames]);
+
+  const sortedGames = [...allGames].sort((a, b) => {
+    switch (sortBy) {
+      case 'newest':
+        return b.startedAt - a.startedAt;
+      case 'oldest':
+        return a.startedAt - b.startedAt;
+      case 'hardest': {
+        const gridDiff = b.difficulty.gridSize - a.difficulty.gridSize;
+        if (gridDiff !== 0) return gridDiff;
+        return b.elapsedTimeSeconds - a.elapsedTimeSeconds;
+      }
+      default:
+        return 0;
+    }
+  });
+
+  const filteredGames = sortedGames.filter((game) => {
+    if (!searchQuery.trim()) return true;
+    const query = searchQuery.toLowerCase();
+    return (game.name || '').toLowerCase().includes(query);
+  });
+
+  const completedCount = allGames.filter((g) => g.status === 'completed').length;
+  const inProgressCount = allGames.filter((g) => g.status === 'in_progress').length;
+
+  const deleteGame = (id: number) => {
+    GameRepository.deleteGame(id);
+    setSelectedGame(null);
+    loadGames();
+    Toast.show({ type: 'success', text1: 'Puzzle zostało usunięte' });
+  };
+
+  return {
+    games: filteredGames,
+    sortBy,
+    setSortBy,
+    searchQuery,
+    setSearchQuery,
+    selectedGame,
+    setSelectedGame,
+    completedCount,
+    inProgressCount,
+    deleteGame,
+    refresh: loadGames,
+  };
+}

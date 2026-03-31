@@ -1,0 +1,96 @@
+import { useState } from 'react';
+import * as ImagePicker from 'expo-image-picker';
+import Toast from 'react-native-toast-message';
+import { PuzzleImageRepository } from '../repositories/PuzzleImageRepository';
+import { GameRepository } from '../repositories/GameRepository';
+import { PuzzlePieceRepository } from '../repositories/PuzzlePieceRepository';
+import { DifficultyLevelRepository } from '../repositories/DifficultyLevelRepository';
+import { generatePuzzlePieces } from '../utils/puzzleGenerator';
+
+export function useGameSettingsViewModel() {
+  const [imageUri, setImageUri] = useState<string>('');
+  const [gridSize, setGridSize] = useState(3);
+  const [timeLimit, setTimeLimit] = useState('');
+  const [puzzleName, setPuzzleName] = useState('');
+  const [isCreating, setIsCreating] = useState(false);
+
+  const pickImage = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+
+    if (!result.canceled && result.assets[0]) {
+      setImageUri(result.assets[0].uri);
+    }
+  };
+
+  const startGame = async (): Promise<number | null> => {
+    if (!imageUri) {
+      Toast.show({ type: 'error', text1: 'Proszę wybrać zdjęcie' });
+      return null;
+    }
+
+    setIsCreating(true);
+    try {
+      const puzzleImage = PuzzleImageRepository.create({
+        uri: imageUri,
+        name: puzzleName.trim() || null,
+        createdAt: Date.now(),
+      });
+
+      const difficulty = DifficultyLevelRepository.getByGridSize(gridSize);
+      if (!difficulty) {
+        Toast.show({ type: 'error', text1: 'Nieprawidłowy poziom trudności' });
+        return null;
+      }
+
+      const timeLimitSeconds = timeLimit ? parseInt(timeLimit, 10) * 60 : null;
+
+      const game = GameRepository.create({
+        imageId: puzzleImage.id,
+        difficultyId: difficulty.id,
+        name: puzzleName.trim() || null,
+        timeLimitSeconds,
+        status: 'in_progress',
+        startedAt: Date.now(),
+        elapsedTimeSeconds: 0,
+      });
+
+      const pieces = await generatePuzzlePieces(imageUri, gridSize);
+
+      PuzzlePieceRepository.createBatch(
+        pieces.map((p) => ({
+          gameId: game.id,
+          correctPosition: p.correctPosition,
+          currentPosition: null,
+          gridX: p.gridX,
+          gridY: p.gridY,
+          imageUri: p.imageUri,
+        }))
+      );
+
+      return game.id;
+    } catch (error) {
+      Toast.show({ type: 'error', text1: 'Nie udało się utworzyć gry' });
+      return null;
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
+  return {
+    imageUri,
+    gridSize,
+    setGridSize,
+    timeLimit,
+    setTimeLimit,
+    puzzleName,
+    setPuzzleName,
+    pickImage,
+    startGame,
+    isCreating,
+  };
+}

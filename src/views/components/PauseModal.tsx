@@ -1,0 +1,80 @@
+import React from 'react';
+import { Modal, StyleSheet, Text, View } from 'react-native';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { AppButton } from './AppButton';
+
+interface PauseModalProps {
+  visible: boolean;
+  onResume: () => void;
+  onReset: () => void;
+  onExit: () => void;
+}
+
+export const PauseModal: React.FC<PauseModalProps> = ({ visible, onResume, onReset, onExit }) => {
+  return (
+    <Modal visible={visible} transparent animationType="fade">
+      <View style={styles.overlay}>
+        <View style={styles.card}>
+          <Text style={styles.title}>Pauza</Text>
+          <Text style={styles.subtitle}>Wybierz jedną z opcji aby kontynuować</Text>
+
+          <View style={styles.buttons}>
+            <AppButton
+              title="Wznów grę"
+              variant="gradient"
+              icon={<Ionicons name="play" size={20} color="#fff" />}
+              onPress={onResume}
+            />
+            <AppButton
+              title="Reset gry"
+              variant="outline"
+              icon={<MaterialCommunityIcons name="restart" size={20} color="#fff" />}
+              onPress={onReset}
+            />
+            <AppButton
+              title="Powrót do menu"
+              variant="outline"
+              icon={<Ionicons name="home" size={20} color="#fff" />}
+              onPress={onExit}
+            />
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+};
+
+const styles = StyleSheet.create({
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  card: {
+    width: '100%',
+    backgroundColor: '#1f2937',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#374151',
+    padding: 24,
+    alignItems: 'center',
+  },
+  title: {
+    color: '#ffffff',
+    fontSize: 24,
+    fontWeight: '700',
+    marginBottom: 8,
+  },
+  subtitle: {
+    color: '#9ca3af',
+    fontSize: 14,
+    textAlign: 'center',
+    marginBottom: 24,
+  },
+  buttons: {
+    width: '100%',
+    gap: 12,
+  },
+});
