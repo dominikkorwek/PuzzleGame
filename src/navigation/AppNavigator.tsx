@@ -9,7 +9,7 @@ import StatisticsScreen from '../views/screens/StatisticsScreen';
 export type RootStackParamList = {
   Home: undefined;
   GameSettings: undefined;
-  Game: { gameId: number; resume?: boolean };
+  Game: { gameId: number };
   Gallery: undefined;
   Statistics: undefined;
 };

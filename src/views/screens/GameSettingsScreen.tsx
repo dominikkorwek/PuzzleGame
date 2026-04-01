@@ -21,7 +21,7 @@ export default function GameSettingsScreen() {
   const handleStart = async () => {
     const gameId = await vm.startGame();
     if (gameId) {
-      navigation.replace('Game', { gameId, resume: false });
+      navigation.replace('Game', { gameId });
     }
   };
 

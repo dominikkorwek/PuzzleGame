@@ -51,6 +51,13 @@ export function useGalleryViewModel() {
     Toast.show({ type: 'success', text1: 'Puzzle zostało usunięte' });
   };
 
+  const renameGame = (id: number, newName: string) => {
+    GameRepository.update(id, { name: newName.trim() || null });
+    setSelectedGame((prev) => (prev ? { ...prev, name: newName.trim() || null } : null));
+    loadGames();
+    Toast.show({ type: 'success', text1: 'Nazwa została zmieniona' });
+  };
+
   return {
     games: filteredGames,
     sortBy,
@@ -62,6 +69,7 @@ export function useGalleryViewModel() {
     completedCount,
     inProgressCount,
     deleteGame,
+    renameGame,
     refresh: loadGames,
   };
 }

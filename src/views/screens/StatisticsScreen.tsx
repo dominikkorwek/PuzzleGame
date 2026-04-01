@@ -133,7 +133,7 @@ export default function StatisticsScreen() {
                   <Image
                     source={{ uri: stats.fastestHardest.image.uri }}
                     style={[styles.gameImage, styles.yellowBorder]}
-                    resizeMode="contain"
+                    resizeMode="cover"
                   />
                 </View>
                 {stats.fastestHardest.name && (
@@ -172,7 +172,7 @@ export default function StatisticsScreen() {
                   <Image
                     source={{ uri: stats.slowestEasiest.image.uri }}
                     style={[styles.gameImage, styles.blueBorder]}
-                    resizeMode="contain"
+                    resizeMode="cover"
                   />
                 </View>
                 {stats.slowestEasiest.name && (
@@ -266,6 +266,7 @@ const styles = StyleSheet.create({
   },
   statRow: {
     flexDirection: 'row',
+    alignItems: 'stretch',
     gap: 8,
   },
   statItem: {
@@ -279,12 +280,11 @@ const styles = StyleSheet.create({
   },
   imageWrapper: {
     marginBottom: 12,
-    alignItems: 'center',
+    width: '100%',
   },
   gameImage: {
     width: '100%',
-    aspectRatio: 16 / 9,
-    maxHeight: 250,
+    aspectRatio: 1,
     borderRadius: 8,
     borderWidth: 2,
   },

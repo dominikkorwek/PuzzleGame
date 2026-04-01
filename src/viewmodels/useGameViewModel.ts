@@ -16,7 +16,7 @@ interface GameState {
   isLoading: boolean;
 }
 
-export function useGameViewModel(gameId: number, resume: boolean) {
+export function useGameViewModel(gameId: number) {
   const [state, setState] = useState<GameState>({
     game: null,
     pieces: [],
@@ -28,37 +28,40 @@ export function useGameViewModel(gameId: number, resume: boolean) {
     isLoading: true,
   });
 
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const autoSaveRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const gameIdRef = useRef(gameId);
+  gameIdRef.current = gameId;
 
   const loadGame = useCallback(async () => {
     const game = await GameRepository.getById(gameId);
     if (!game) return;
 
-    const elapsed = resume ? game.elapsedTimeSeconds : 0;
     setState((prev) => ({
       ...prev,
       game,
       pieces: game.pieces ?? [],
-      elapsedTime: elapsed,
+      elapsedTime: game.elapsedTimeSeconds,
       isLoading: false,
     }));
-  }, [gameId, resume]);
+  }, [gameId]);
 
   useEffect(() => {
     loadGame();
   }, [loadGame]);
 
   useEffect(() => {
-    if (state.isLoading || state.isPaused || state.showCompleteModal) {
-      if (timerRef.current) clearInterval(timerRef.current);
+    if (state.isLoading || state.isPaused || state.showCompleteModal || !state.game) {
       return;
     }
 
-    timerRef.current = setInterval(() => {
+    const interval = setInterval(() => {
       setState((prev) => {
+        if (!prev.game) return prev;
+
         const newTime = prev.elapsedTime + 1;
-        if (prev.game?.timeLimitSeconds && newTime >= prev.game.timeLimitSeconds) {
+
+        GameRepository.update(prev.game.id, { elapsedTimeSeconds: newTime });
+
+        if (prev.game.timeLimitSeconds && newTime >= prev.game.timeLimitSeconds) {
           Toast.show({ type: 'error', text1: 'Czas się skończył!' });
           return { ...prev, elapsedTime: newTime, isPaused: true, showPauseModal: true };
         }
@@ -66,30 +69,8 @@ export function useGameViewModel(gameId: number, resume: boolean) {
       });
     }, 1000);
 
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [state.isLoading, state.isPaused, state.showCompleteModal]);
-
-  useEffect(() => {
-    if (state.isLoading || state.showCompleteModal) return;
-
-    autoSaveRef.current = setInterval(() => {
-      saveGame();
-    }, 10000);
-
-    return () => {
-      if (autoSaveRef.current) clearInterval(autoSaveRef.current);
-    };
-  }, [state.isLoading, state.showCompleteModal, state.pieces, state.elapsedTime]);
-
-  const saveGame = useCallback(() => {
-    if (!state.game) return;
-    GameRepository.update(state.game.id, { elapsedTimeSeconds: state.elapsedTime });
-    state.pieces.forEach((p) => {
-      PuzzlePieceRepository.updatePosition(p.id, p.currentPosition);
-    });
-  }, [state.game, state.pieces, state.elapsedTime]);
+    return () => clearInterval(interval);
+  }, [state.isLoading, state.isPaused, state.showCompleteModal, state.game]);
 
   const selectPiece = (pieceId: number) => {
     setState((prev) => ({
@@ -103,6 +84,8 @@ export function useGameViewModel(gameId: number, resume: boolean) {
       if (prev.selectedPieceId === null) return prev;
 
       const pieceAtPosition = prev.pieces.find((p) => p.currentPosition === position);
+      const selectedPiece = prev.pieces.find((p) => p.id === prev.selectedPieceId);
+
       const newPieces = prev.pieces.map((p) => {
         if (p.id === prev.selectedPieceId) {
           return { ...p, currentPosition: position };
@@ -113,15 +96,19 @@ export function useGameViewModel(gameId: number, resume: boolean) {
         return p;
       });
 
+      if (selectedPiece) {
+        PuzzlePieceRepository.updatePosition(selectedPiece.id, position);
+      }
+      if (pieceAtPosition) {
+        PuzzlePieceRepository.updatePosition(pieceAtPosition.id, null);
+      }
+
       const isComplete = checkIfComplete(newPieces);
       if (isComplete && prev.game) {
         GameRepository.update(prev.game.id, {
           status: 'completed',
           completedAt: Date.now(),
           elapsedTimeSeconds: prev.elapsedTime,
-        });
-        newPieces.forEach((p) => {
-          PuzzlePieceRepository.updatePosition(p.id, p.currentPosition);
         });
       }
 
@@ -139,7 +126,7 @@ export function useGameViewModel(gameId: number, resume: boolean) {
     if (pieceInSlot && state.selectedPieceId !== null) {
       placePiece(position);
     } else if (pieceInSlot && state.selectedPieceId === null) {
-      // occupied slot with no selection -- no action
+      // occupied slot with no selection
     } else {
       placePiece(position);
     }
@@ -150,22 +137,17 @@ export function useGameViewModel(gameId: number, resume: boolean) {
 
   const resetGame = () => {
     if (!state.game) return;
-    const newPieces = state.pieces.map((p) => ({ ...p, currentPosition: null }));
-    newPieces.forEach((p) => PuzzlePieceRepository.updatePosition(p.id, null));
+    PuzzlePieceRepository.resetPositions(state.game.id);
     GameRepository.update(state.game.id, { elapsedTimeSeconds: 0 });
     setState((prev) => ({
       ...prev,
-      pieces: newPieces,
+      pieces: prev.pieces.map((p) => ({ ...p, currentPosition: null })),
       elapsedTime: 0,
       selectedPieceId: null,
       isPaused: false,
       showPauseModal: false,
     }));
     Toast.show({ type: 'success', text1: 'Gra zresetowana!' });
-  };
-
-  const saveAndExit = () => {
-    saveGame();
   };
 
   const dismissComplete = () => {
@@ -190,8 +172,6 @@ export function useGameViewModel(gameId: number, resume: boolean) {
     pause,
     resumeGame,
     resetGame,
-    saveAndExit,
-    saveGame,
     dismissComplete,
   };
 }

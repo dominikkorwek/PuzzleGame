@@ -54,11 +54,9 @@ export const GalleryCard: React.FC<GalleryCardProps> = ({ game, onPress }) => {
       </View>
 
       <View style={styles.content}>
-        {game.name ? (
-          <Text style={styles.name} numberOfLines={1}>
-            {game.name}
-          </Text>
-        ) : null}
+        <Text style={styles.name} numberOfLines={1}>
+          {game.name || ' '}
+        </Text>
 
         <View style={styles.row}>
           <MaterialCommunityIcons name="calendar" size={14} color="#9ca3af" />

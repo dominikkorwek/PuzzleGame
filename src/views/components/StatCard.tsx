@@ -22,15 +22,16 @@ const styles = StyleSheet.create({
   container: {
     backgroundColor: 'rgba(31, 41, 55, 0.5)',
     borderRadius: 8,
-    padding: 16,
+    padding: 12,
+    flex: 1,
   },
   label: {
-    fontSize: 14,
+    fontSize: 12,
     color: '#9ca3af',
     marginBottom: 4,
   },
   value: {
-    fontSize: 24,
+    fontSize: 18,
     fontWeight: 'bold',
   },
 });

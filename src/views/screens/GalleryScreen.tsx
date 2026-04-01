@@ -16,7 +16,7 @@ import { useGalleryViewModel } from '../../viewmodels/useGalleryViewModel';
 type RootStackParamList = {
   Home: undefined;
   GameSettings: undefined;
-  Game: { gameId: number; resume?: boolean };
+  Game: { gameId: number };
   Gallery: undefined;
   Statistics: undefined;
 };
@@ -59,28 +59,14 @@ export default function GalleryScreen() {
     <GradientBackground>
       <View style={styles.container}>
         <View style={styles.headerRow}>
-          <View style={styles.headerLeft}>
-            <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-              <Ionicons name="arrow-back" size={24} color="#fff" />
-            </TouchableOpacity>
-            <View>
-              <GradientText style={styles.title}>Galeria Puzzli</GradientText>
-              <Text style={styles.subtitle}>
-                {vm.completedCount} ukończonych, {vm.inProgressCount} w trakcie
-              </Text>
-            </View>
-          </View>
-          <View style={styles.pickerWrapper}>
-            <Picker
-              selectedValue={vm.sortBy}
-              onValueChange={(value) => vm.setSortBy(value)}
-              style={styles.picker}
-              dropdownIconColor="#9ca3af"
-            >
-              <Picker.Item label="Najnowsze" value="newest" />
-              <Picker.Item label="Najstarsze" value="oldest" />
-              <Picker.Item label="Najtrudniejsze" value="hardest" />
-            </Picker>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
+            <Ionicons name="arrow-back" size={24} color="#fff" />
+          </TouchableOpacity>
+          <View>
+            <GradientText style={styles.title}>Galeria Puzzli</GradientText>
+            <Text style={styles.subtitle}>
+              {vm.completedCount} ukończonych, {vm.inProgressCount} w trakcie
+            </Text>
           </View>
         </View>
 
@@ -90,6 +76,20 @@ export default function GalleryScreen() {
             onChangeText={vm.setSearchQuery}
             placeholder="Szukaj puzzli..."
           />
+        </View>
+
+        <View style={styles.pickerWrapper}>
+          <Picker
+            selectedValue={vm.sortBy}
+            onValueChange={(value) => vm.setSortBy(value)}
+            style={styles.picker}
+            dropdownIconColor="#9ca3af"
+            mode="dropdown"
+          >
+            <Picker.Item label="Najnowsze" value="newest" style={styles.pickerItem} />
+            <Picker.Item label="Najstarsze" value="oldest" style={styles.pickerItem} />
+            <Picker.Item label="Najtrudniejsze" value="hardest" style={styles.pickerItem} />
+          </Picker>
         </View>
 
         <FlatList
@@ -114,12 +114,13 @@ export default function GalleryScreen() {
           onResume={() => {
             if (vm.selectedGame) {
               vm.setSelectedGame(null);
-              navigation.navigate('Game', { gameId: vm.selectedGame.id, resume: true });
+              navigation.navigate('Game', { gameId: vm.selectedGame.id });
             }
           }}
           onDelete={() => {
             if (vm.selectedGame) vm.deleteGame(vm.selectedGame.id);
           }}
+          onRename={(id, newName) => vm.renameGame(id, newName)}
         />
       </View>
     </GradientBackground>
@@ -134,15 +135,9 @@ const styles = StyleSheet.create({
   },
   headerRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  headerLeft: {
-    flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    flex: 1,
+    marginBottom: 16,
   },
   backButton: {
     width: 40,
@@ -166,11 +161,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#374151',
     overflow: 'hidden',
-    width: 160,
+    marginBottom: 16,
   },
   picker: {
     color: '#ffffff',
-    height: 40,
+    backgroundColor: '#1f2937',
+  },
+  pickerItem: {
+    fontSize: 14,
+    color: '#ffffff',
+    backgroundColor: '#1f2937',
   },
   searchWrapper: {
     marginBottom: 16,

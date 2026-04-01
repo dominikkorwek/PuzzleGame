@@ -1,13 +1,16 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Image,
   Modal,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import Toast from 'react-native-toast-message';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import { AppButton } from './AppButton';
 import { Badge } from './Badge';
@@ -43,6 +46,7 @@ interface GameDetailModalProps {
   onClose: () => void;
   onResume: () => void;
   onDelete: () => void;
+  onRename: (id: number, newName: string) => void;
 }
 
 const MetaItem: React.FC<{ label: string; value: string }> = ({ label, value }) => (
@@ -58,7 +62,15 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
   onClose,
   onResume,
   onDelete,
+  onRename,
 }) => {
+  const [isEditing, setIsEditing] = useState(false);
+  const [editName, setEditName] = useState('');
+
+  useEffect(() => {
+    if (!visible) setIsEditing(false);
+  }, [visible]);
+
   if (!game) {
     return (
       <Modal visible={visible} transparent animationType="fade">
@@ -72,21 +84,62 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
   const placedPieces = game.pieces.filter(p => p.currentPosition !== null).length;
   const totalPieces = game.pieces.length;
 
+  const startEditing = () => {
+    setEditName(game.name || '');
+    setIsEditing(true);
+  };
+
+  const confirmEdit = () => {
+    onRename(game.id, editName);
+    setIsEditing(false);
+  };
+
+  const cancelEdit = () => {
+    setIsEditing(false);
+  };
+
   return (
     <Modal visible={visible} transparent animationType="fade">
-      <TouchableOpacity
-        activeOpacity={1}
-        onPress={onClose}
-        style={styles.overlay}
-      >
-        <TouchableOpacity activeOpacity={1} style={styles.card}>
-          <ScrollView showsVerticalScrollIndicator={false}>
+      <View style={styles.overlay}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <View style={styles.card}>
+          {!isEditing && (
+            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+              <Ionicons name="close" size={22} color="#9ca3af" />
+            </TouchableOpacity>
+          )}
+          <ScrollView showsVerticalScrollIndicator={false} nestedScrollEnabled>
             <View style={styles.header}>
               <View style={styles.headerRow}>
-                <Text style={styles.title} numberOfLines={1}>
-                  {game.name || 'Puzzle'}
-                </Text>
-                {isInProgress && <Badge text="W TRAKCIE" />}
+                {isEditing ? (
+                  <View style={styles.editRow}>
+                    <TextInput
+                      style={styles.editInput}
+                      value={editName}
+                      onChangeText={setEditName}
+                      placeholder="Nazwa puzzla..."
+                      placeholderTextColor="#6b7280"
+                      autoFocus
+                      maxLength={50}
+                    />
+                    <TouchableOpacity onPress={confirmEdit} style={styles.editButton}>
+                      <Ionicons name="checkmark" size={20} color="#22c55e" />
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={cancelEdit} style={styles.editButton}>
+                      <Ionicons name="close" size={20} color="#ef4444" />
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <>
+                    <Text style={styles.title} numberOfLines={1}>
+                      {game.name || 'Puzzle'}
+                    </Text>
+                    <TouchableOpacity onPress={startEditing} style={styles.editButton}>
+                      <MaterialCommunityIcons name="pencil" size={18} color="#9ca3af" />
+                    </TouchableOpacity>
+                    {isInProgress && <Badge text="W TRAKCIE" />}
+                  </>
+                )}
               </View>
               <Text style={styles.description}>
                 {isInProgress
@@ -137,13 +190,11 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
                   icon={<MaterialCommunityIcons name="delete" size={18} color="#fff" />}
                 />
               </View>
-              <View style={styles.buttonItem}>
-                <AppButton title="Zamknij" onPress={onClose} variant="outline" />
-              </View>
             </View>
           </ScrollView>
-        </TouchableOpacity>
-      </TouchableOpacity>
+        </View>
+        <Toast />
+      </View>
     </Modal>
   );
 };
@@ -164,6 +215,18 @@ const styles = StyleSheet.create({
     padding: 20,
     maxHeight: '90%',
   },
+  closeButton: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#374151',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 10,
+  },
   header: {
     marginBottom: 16,
   },
@@ -178,6 +241,32 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
     flexShrink: 1,
+  },
+  editRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  editInput: {
+    flex: 1,
+    color: '#ffffff',
+    fontSize: 18,
+    fontWeight: '600',
+    backgroundColor: '#111827',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#a855f7',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  editButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 6,
+    backgroundColor: '#374151',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   description: {
     color: '#9ca3af',

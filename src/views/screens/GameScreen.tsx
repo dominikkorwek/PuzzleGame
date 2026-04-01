@@ -22,9 +22,9 @@ type GameRoute = RouteProp<RootStackParamList, 'Game'>;
 export default function GameScreen() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<GameRoute>();
-  const { gameId, resume = false } = route.params;
+  const { gameId } = route.params;
 
-  const vm = useGameViewModel(gameId, resume);
+  const vm = useGameViewModel(gameId);
 
   if (vm.isLoading || !vm.game) {
     return (
@@ -99,7 +99,6 @@ export default function GameScreen() {
         onResume={vm.resumeGame}
         onReset={vm.resetGame}
         onExit={() => {
-          vm.saveAndExit();
           navigation.navigate('Home');
         }}
       />

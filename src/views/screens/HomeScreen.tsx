@@ -53,7 +53,7 @@ export default function HomeScreen() {
             {hasSavedGame && savedGameId && (
               <AppButton
                 title="Wznów ostatnią grę"
-                onPress={() => navigation.navigate('Game', { gameId: savedGameId, resume: true })}
+                onPress={() => navigation.navigate('Game', { gameId: savedGameId })}
                 variant="outline"
                 size="lg"
                 icon={<MaterialCommunityIcons name="restart" size={20} color="#fff" />}
