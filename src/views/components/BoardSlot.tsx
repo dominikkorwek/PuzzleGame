@@ -13,13 +13,14 @@ interface BoardSlotProps {
   piece: PieceData | null;
   isSelected: boolean;
   onPress: () => void;
+  showCorrectPosition?: boolean;
 }
 
-export const BoardSlot: React.FC<BoardSlotProps> = ({ position, piece, isSelected, onPress }) => {
+export const BoardSlot: React.FC<BoardSlotProps> = ({ position, piece, isSelected, onPress, showCorrectPosition = false }) => {
   const isCorrect = piece !== null && piece.correctPosition === position;
 
   const slotStyle = piece
-    ? [styles.slot, { borderColor: isCorrect ? '#22c55e' : '#a855f7', borderStyle: 'solid' as const }]
+    ? [styles.slot, { borderColor: (isCorrect && showCorrectPosition) ? '#22c55e' : '#a855f7', borderStyle: 'solid' as const }]
     : isSelected
       ? [styles.slot, styles.slotSelectedEmpty]
       : [styles.slot, styles.slotEmpty];

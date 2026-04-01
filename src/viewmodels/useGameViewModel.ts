@@ -31,6 +31,8 @@ export function useGameViewModel(gameId: number) {
   const gameIdRef = useRef(gameId);
   gameIdRef.current = gameId;
 
+  const lastTapRef = useRef<{ position: number; time: number } | null>(null);
+
   const loadGame = useCallback(async () => {
     const game = await GameRepository.getById(gameId);
     if (!game) return;
@@ -121,12 +123,29 @@ export function useGameViewModel(gameId: number) {
     });
   };
 
+  const removePieceFromBoard = (piece: PuzzlePiece | null) => {
+    if (!piece) return;
+    PuzzlePieceRepository.updatePosition(piece.id, null);
+    setState((prev) => ({
+      ...prev,
+      pieces: prev.pieces.map((p) =>
+        p.id === piece.id ? { ...p, currentPosition: null } : p
+      ),
+    }));
+  };
+
   const handleBoardSlotPress = (position: number) => {
+    const now = Date.now();
+    const last = lastTapRef.current;
+    const isDoubleTap = last !== null && last.position === position && now - last.time < 300;
+    lastTapRef.current = { position, time: now };
+
     const pieceInSlot = state.pieces.find((p) => p.currentPosition === position);
+
     if (pieceInSlot && state.selectedPieceId !== null) {
       placePiece(position);
-    } else if (pieceInSlot && state.selectedPieceId === null) {
-      // occupied slot with no selection
+    } else if (pieceInSlot && state.selectedPieceId === null && isDoubleTap) {
+      removePieceFromBoard(pieceInSlot);
     } else {
       placePiece(position);
     }
