@@ -33,7 +33,9 @@
     },
     "plugins": [
       "expo-sqlite",
-      "expo-image-picker"
+      "expo-image-picker",
+      "expo-video",
+      "expo-asset"
     ]
   }
 }

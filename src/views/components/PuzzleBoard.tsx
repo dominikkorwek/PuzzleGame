@@ -1,5 +1,6 @@
-import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useCallback, forwardRef, memo, useRef } from 'react';
+import { LayoutChangeEvent, StyleSheet, View } from 'react-native';
+import { BoardRect } from '../../utils/boardGeometry';
 import { BoardSlot } from './BoardSlot';
 
 interface PieceData {
@@ -13,21 +14,62 @@ interface PuzzleBoardProps {
   gridSize: number;
   pieces: PieceData[];
   selectedPieceId: number | null;
-  onSlotPress: (position: number) => void;
+  draggingPieceId: number | null;
+  onCellTap: (position: number) => void;
+  onPieceDragStart: (pieceId: number, pageX: number, pageY: number) => void;
+  onPieceDragMove: (pageX: number, pageY: number) => void;
+  onPieceDragEnd: (pageX: number, pageY: number) => void;
+  onGridMeasured?: (rect: BoardRect) => void;
 }
 
-export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
-  gridSize,
-  pieces,
-  selectedPieceId,
-  onSlotPress,
-}) => {
+function assignForwardedRef<T>(ref: React.ForwardedRef<T>, node: T | null) {
+  if (typeof ref === 'function') ref(node);
+  else if (ref) ref.current = node;
+}
+
+const PuzzleBoardInner = forwardRef<View, PuzzleBoardProps>(function PuzzleBoard(
+  {
+    gridSize,
+    pieces,
+    selectedPieceId,
+    draggingPieceId,
+    onCellTap,
+    onPieceDragStart,
+    onPieceDragMove,
+    onPieceDragEnd,
+    onGridMeasured,
+  },
+  ref
+) {
+  const gridRef = useRef<View>(null);
   const totalSlots = gridSize * gridSize;
   const slotWidthPercent = `${100 / gridSize}%` as const;
 
+  const setGridRef = useCallback(
+    (node: View | null) => {
+      gridRef.current = node;
+      assignForwardedRef(ref, node);
+    },
+    [ref]
+  );
+
+  const measureGrid = useCallback(() => {
+    if (!onGridMeasured) return;
+    gridRef.current?.measureInWindow((x, y, width, height) => {
+      onGridMeasured({ x, y, width, height });
+    });
+  }, [onGridMeasured]);
+
+  const onGridLayout = useCallback(
+    (_e: LayoutChangeEvent) => {
+      requestAnimationFrame(measureGrid);
+    },
+    [measureGrid]
+  );
+
   return (
     <View style={styles.container}>
-      <View style={styles.grid}>
+      <View ref={setGridRef} style={styles.grid} onLayout={onGridLayout}>
         {Array.from({ length: totalSlots }, (_, i) => {
           const piece = pieces.find((p) => p.currentPosition === i) ?? null;
           return (
@@ -35,8 +77,12 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
               <BoardSlot
                 position={i}
                 piece={piece}
-                isSelected={selectedPieceId !== null}
-                onPress={() => onSlotPress(i)}
+                selectedPieceId={selectedPieceId}
+                draggingPieceId={draggingPieceId}
+                onCellTap={onCellTap}
+                onPieceDragStart={onPieceDragStart}
+                onPieceDragMove={onPieceDragMove}
+                onPieceDragEnd={onPieceDragEnd}
               />
             </View>
           );
@@ -44,7 +90,9 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
       </View>
     </View>
   );
-};
+});
+
+export const PuzzleBoard = memo(PuzzleBoardInner);
 
 const styles = StyleSheet.create({
   container: {

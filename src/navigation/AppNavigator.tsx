@@ -5,6 +5,7 @@ import GameSettingsScreen from '../views/screens/GameSettingsScreen';
 import GameScreen from '../views/screens/GameScreen';
 import GalleryScreen from '../views/screens/GalleryScreen';
 import StatisticsScreen from '../views/screens/StatisticsScreen';
+import TutorialScreen from '../views/screens/TutorialScreen';
 
 export type RootStackParamList = {
   Home: undefined;
@@ -12,6 +13,7 @@ export type RootStackParamList = {
   Game: { gameId: number };
   Gallery: undefined;
   Statistics: undefined;
+  Tutorial: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -29,6 +31,7 @@ export default function AppNavigator() {
       <Stack.Screen name="Game" component={GameScreen} />
       <Stack.Screen name="Gallery" component={GalleryScreen} />
       <Stack.Screen name="Statistics" component={StatisticsScreen} />
+      <Stack.Screen name="Tutorial" component={TutorialScreen} />
     </Stack.Navigator>
   );
 }

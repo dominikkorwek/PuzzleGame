@@ -14,4 +14,8 @@ export const PuzzleImageRepository = {
   getAll(): PuzzleImage[] {
     return db.select().from(puzzleImages).all();
   },
+
+  deleteById(id: number): void {
+    db.delete(puzzleImages).where(eq(puzzleImages.id, id)).run();
+  },
 };

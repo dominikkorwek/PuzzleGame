@@ -67,6 +67,14 @@ export default function HomeScreen() {
               size="lg"
               icon={<MaterialCommunityIcons name="image-multiple" size={20} color="#fff" />}
             />
+
+            <AppButton
+              title="Jak grać? (film)"
+              onPress={() => navigation.navigate('Tutorial')}
+              variant="outline"
+              size="lg"
+              icon={<MaterialCommunityIcons name="play-circle-outline" size={22} color="#fff" />}
+            />
           </View>
 
           <AppCard>

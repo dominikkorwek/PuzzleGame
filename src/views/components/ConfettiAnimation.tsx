@@ -17,7 +17,8 @@ interface ParticleConfig {
   color: string;
   size: number;
   isCircle: boolean;
-  rotation: number;
+  /** Stopnie obrotu (tylko dodatnie — ujemne + zła interpolacja potrafią wywalić warstwę natywną). */
+  rotationDeg: number;
 }
 
 const Particle: React.FC<{ config: ParticleConfig; active: boolean }> = ({ config, active }) => {
@@ -53,7 +54,7 @@ const Particle: React.FC<{ config: ParticleConfig; active: boolean }> = ({ confi
         useNativeDriver: true,
       });
       const spin = Animated.timing(rotate, {
-        toValue: config.rotation,
+        toValue: config.rotationDeg,
         duration: config.duration,
         delay: config.delay,
         useNativeDriver: true,
@@ -74,9 +75,10 @@ const Particle: React.FC<{ config: ParticleConfig; active: boolean }> = ({ confi
     }
   }, [active]);
 
+  const maxRot = Math.max(1, config.rotationDeg);
   const rotateInterpolation = rotate.interpolate({
-    inputRange: [0, 360],
-    outputRange: ['0deg', '360deg'],
+    inputRange: [0, maxRot],
+    outputRange: ['0deg', `${maxRot}deg`],
   });
 
   return (
@@ -109,7 +111,7 @@ export const ConfettiAnimation: React.FC<ConfettiAnimationProps> = ({ active }) 
         color: COLORS[Math.floor(Math.random() * COLORS.length)],
         size: 6 + Math.random() * 8,
         isCircle: Math.random() > 0.5,
-        rotation: (Math.random() - 0.5) * 720,
+        rotationDeg: 180 + Math.random() * 540,
       })),
     [],
   );

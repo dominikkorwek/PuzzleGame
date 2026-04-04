@@ -6,9 +6,14 @@ import { GameRepository } from '../repositories/GameRepository';
 import { PuzzlePieceRepository } from '../repositories/PuzzlePieceRepository';
 import { DifficultyLevelRepository } from '../repositories/DifficultyLevelRepository';
 import { generatePuzzlePieces } from '../utils/puzzleGenerator';
+import { persistPuzzleSourceImage } from '../utils/persistPuzzleSourceImage';
+import { resolveBundledImageUri } from '../utils/resolveBundledImageUri';
+import { PreparedPhoto } from '../config/preparedPhotos';
 
 export function useGameSettingsViewModel() {
   const [imageUri, setImageUri] = useState<string>('');
+  /** `null` = wybrano z galerii lub nic; inaczej id gotowego presetu */
+  const [selectedPreparedId, setSelectedPreparedId] = useState<string | null>(null);
   const [gridSize, setGridSize] = useState(3);
   const [timeLimit, setTimeLimit] = useState('');
   const [puzzleName, setPuzzleName] = useState('');
@@ -23,7 +28,18 @@ export function useGameSettingsViewModel() {
     });
 
     if (!result.canceled && result.assets[0]) {
+      setSelectedPreparedId(null);
       setImageUri(result.assets[0].uri);
+    }
+  };
+
+  const selectPreparedPhoto = async (photo: PreparedPhoto) => {
+    try {
+      const uri = await resolveBundledImageUri(photo.source);
+      setSelectedPreparedId(photo.id);
+      setImageUri(uri);
+    } catch {
+      Toast.show({ type: 'error', text1: 'Nie udało się wczytać gotowego zdjęcia' });
     }
   };
 
@@ -34,18 +50,23 @@ export function useGameSettingsViewModel() {
     }
 
     setIsCreating(true);
+    let puzzleImageId: number | null = null;
+    let gameId: number | null = null;
     try {
-      const puzzleImage = PuzzleImageRepository.create({
-        uri: imageUri,
-        name: puzzleName.trim() || null,
-        createdAt: Date.now(),
-      });
+      const storedUri = await persistPuzzleSourceImage(imageUri);
 
       const difficulty = DifficultyLevelRepository.getByGridSize(gridSize);
       if (!difficulty) {
         Toast.show({ type: 'error', text1: 'Nieprawidłowy poziom trudności' });
         return null;
       }
+
+      const puzzleImage = PuzzleImageRepository.create({
+        uri: storedUri,
+        name: puzzleName.trim() || null,
+        createdAt: Date.now(),
+      });
+      puzzleImageId = puzzleImage.id;
 
       const timeLimitSeconds = timeLimit ? parseInt(timeLimit, 10) * 60 : null;
 
@@ -58,8 +79,9 @@ export function useGameSettingsViewModel() {
         startedAt: Date.now(),
         elapsedTimeSeconds: 0,
       });
+      gameId = game.id;
 
-      const pieces = await generatePuzzlePieces(imageUri, gridSize);
+      const pieces = await generatePuzzlePieces(storedUri, gridSize);
 
       PuzzlePieceRepository.createBatch(
         pieces.map((p) => ({
@@ -74,6 +96,9 @@ export function useGameSettingsViewModel() {
 
       return game.id;
     } catch (error) {
+      if (gameId !== null) GameRepository.deleteGame(gameId);
+      if (puzzleImageId !== null) PuzzleImageRepository.deleteById(puzzleImageId);
+      console.error('startGame failed', error);
       Toast.show({ type: 'error', text1: 'Nie udało się utworzyć gry' });
       return null;
     } finally {
@@ -83,6 +108,7 @@ export function useGameSettingsViewModel() {
 
   return {
     imageUri,
+    selectedPreparedId,
     gridSize,
     setGridSize,
     timeLimit,
@@ -90,6 +116,7 @@ export function useGameSettingsViewModel() {
     puzzleName,
     setPuzzleName,
     pickImage,
+    selectPreparedPhoto,
     startGame,
     isCreating,
   };

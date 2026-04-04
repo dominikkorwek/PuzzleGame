@@ -1,5 +1,6 @@
 import * as ImageManipulator from 'expo-image-manipulator';
 import { Paths, Directory, File } from 'expo-file-system';
+import { getImageDimensions, downscaleImageUriIfLarge } from './imagePreprocess';
 
 export interface GeneratedPiece {
   correctPosition: number;
@@ -8,73 +9,105 @@ export interface GeneratedPiece {
   imageUri: string;
 }
 
+const MAX_SOURCE_EDGE = 2048;
+
+/** Szerokość kwadratu planszy przed krojeniem; dla 5×5 i 6×6 mniejsza, żeby ograniczyć RAM. */
+function boardPixelsForGrid(gridSize: number): number {
+  return gridSize >= 5 ? 720 : 900;
+}
+
+function deleteFileIfExists(uri: string): void {
+  try {
+    const f = new File(uri);
+    if (f.exists) f.delete();
+  } catch {
+    /* ignore */
+  }
+}
+
 export async function generatePuzzlePieces(
   imageUri: string,
   gridSize: number
 ): Promise<GeneratedPiece[]> {
-  const sourceImage = await ImageManipulator.manipulateAsync(
-    imageUri,
-    [],
-    { format: ImageManipulator.SaveFormat.JPEG }
-  );
+  const workUri = await downscaleImageUriIfLarge(imageUri, MAX_SOURCE_EDGE);
+  const isWorkTemp = workUri !== imageUri;
 
-  const size = Math.min(sourceImage.width, sourceImage.height);
-  const offsetX = Math.floor((sourceImage.width - size) / 2);
-  const offsetY = Math.floor((sourceImage.height - size) / 2);
+  try {
+    const { width, height } = await getImageDimensions(workUri);
+    const size = Math.min(width, height);
+    const offsetX = Math.floor((width - size) / 2);
+    const offsetY = Math.floor((height - size) / 2);
 
-  const croppedImage = await ImageManipulator.manipulateAsync(
-    imageUri,
-    [
-      { crop: { originX: offsetX, originY: offsetY, width: size, height: size } },
-      { resize: { width: 900, height: 900 } },
-    ],
-    { format: ImageManipulator.SaveFormat.JPEG }
-  );
+    const boardPx = boardPixelsForGrid(gridSize);
 
-  const pieceSize = 900 / gridSize;
-  const pieces: GeneratedPiece[] = [];
-  let pieceId = 0;
+    const croppedImage = await ImageManipulator.manipulateAsync(
+      workUri,
+      [
+        { crop: { originX: offsetX, originY: offsetY, width: size, height: size } },
+        { resize: { width: boardPx, height: boardPx } },
+      ],
+      { format: ImageManipulator.SaveFormat.JPEG, compress: 0.88 }
+    );
+    const croppedPath = croppedImage.uri;
 
-  const piecesDir = new Directory(Paths.cache, 'puzzle_pieces');
-  if (!piecesDir.exists) {
-    piecesDir.create();
-  }
+    const pieces: GeneratedPiece[] = [];
+    let pieceId = 0;
+    const timestamp = Date.now();
+    const n = gridSize;
 
-  const timestamp = Date.now();
+    const piecesDir = new Directory(Paths.cache, 'puzzle_pieces');
+    piecesDir.create({ idempotent: true });
 
-  for (let row = 0; row < gridSize; row++) {
-    for (let col = 0; col < gridSize; col++) {
-      const pieceImage = await ImageManipulator.manipulateAsync(
-        croppedImage.uri,
-        [
-          {
-            crop: {
-              originX: col * pieceSize,
-              originY: row * pieceSize,
-              width: pieceSize,
-              height: pieceSize,
-            },
-          },
-        ],
-        { format: ImageManipulator.SaveFormat.JPEG, compress: 0.8 }
-      );
+    try {
+      for (let row = 0; row < n; row++) {
+        for (let col = 0; col < n; col++) {
+          const ox = Math.floor((col * boardPx) / n);
+          const oy = Math.floor((row * boardPx) / n);
+          const endX = Math.floor(((col + 1) * boardPx) / n);
+          const endY = Math.floor(((row + 1) * boardPx) / n);
+          const cw = endX - ox;
+          const ch = endY - oy;
 
-      const destFile = new File(piecesDir, `piece_${timestamp}_${pieceId}.jpg`);
-      const sourceFile = new File(pieceImage.uri);
-      sourceFile.move(destFile);
+          const pieceImage = await ImageManipulator.manipulateAsync(
+            croppedPath,
+            [
+              {
+                crop: {
+                  originX: ox,
+                  originY: oy,
+                  width: cw,
+                  height: ch,
+                },
+              },
+            ],
+            { format: ImageManipulator.SaveFormat.JPEG, compress: 0.75 }
+          );
 
-      pieces.push({
-        correctPosition: pieceId,
-        gridX: col,
-        gridY: row,
-        imageUri: destFile.uri,
-      });
+          const destFile = new File(piecesDir, `piece_${timestamp}_${pieceId}.jpg`);
+          const sourceTmp = new File(pieceImage.uri);
+          sourceTmp.copy(destFile);
+          deleteFileIfExists(pieceImage.uri);
 
-      pieceId++;
+          pieces.push({
+            correctPosition: pieceId,
+            gridX: col,
+            gridY: row,
+            imageUri: destFile.uri,
+          });
+
+          pieceId++;
+        }
+      }
+
+      return shuffleArray(pieces);
+    } finally {
+      deleteFileIfExists(croppedPath);
+    }
+  } finally {
+    if (isWorkTemp) {
+      deleteFileIfExists(workUri);
     }
   }
-
-  return shuffleArray(pieces);
 }
 
 function shuffleArray<T>(array: T[]): T[] {
