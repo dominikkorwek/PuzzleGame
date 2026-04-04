@@ -1,16 +1,5 @@
-import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  Image,
-  TextInput,
-  TouchableOpacity,
-  useWindowDimensions,
-} from 'react-native';
-import Toast from 'react-native-toast-message';
-import { PREPARED_PHOTOS } from '../../config/preparedPhotos';
+import React from 'react';
+import { View, Text, StyleSheet, ScrollView, Image, TextInput, TouchableOpacity } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
@@ -25,40 +14,9 @@ import { useGameSettingsViewModel } from '../../viewmodels/useGameSettingsViewMo
 
 type Nav = NativeStackNavigationProp<RootStackParamList, 'GameSettings'>;
 
-const PREPARED_GRID_GAP = 10;
-const PREPARED_GRID_COLS = 3;
-const SCROLL_HORIZONTAL_PADDING = 16;
-const CARD_PADDING = 16;
-const CONTENT_MAX_WIDTH = 500;
-
 export default function GameSettingsScreen() {
   const navigation = useNavigation<Nav>();
   const vm = useGameSettingsViewModel();
-  const [showPreparedGrid, setShowPreparedGrid] = useState(false);
-  const { width: windowWidth } = useWindowDimensions();
-
-  const contentWidth = Math.min(windowWidth - SCROLL_HORIZONTAL_PADDING * 2, CONTENT_MAX_WIDTH);
-  const preparedGridInnerWidth = contentWidth - CARD_PADDING * 2;
-  const preparedCellWidth =
-    (preparedGridInnerWidth - PREPARED_GRID_GAP * (PREPARED_GRID_COLS - 1)) / PREPARED_GRID_COLS;
-  const preparedThumbSize = Math.max(40, preparedCellWidth - 16);
-
-  const openGallery = () => {
-    setShowPreparedGrid(false);
-    void vm.pickImage();
-  };
-
-  const openPrepared = () => {
-    if (PREPARED_PHOTOS.length === 0) {
-      Toast.show({
-        type: 'info',
-        text1: 'Brak przygotowanych zdjęć',
-        text2: 'Dodaj pliki do assets/prepared_photos i uruchom npm run prepare-photos',
-      });
-      return;
-    }
-    setShowPreparedGrid(true);
-  };
 
   const handleStart = async () => {
     const gameId = await vm.startGame();
@@ -87,76 +45,17 @@ export default function GameSettingsScreen() {
           </View>
 
           <AppCard>
-            <View style={styles.sourceButtons}>
-              <AppButton
-                title="Wybierz z galerii"
-                onPress={openGallery}
-                variant="outline"
-                size="lg"
-                icon={<MaterialCommunityIcons name="image-multiple" size={22} color="#fff" />}
-              />
-              <AppButton
-                title="Wybierz z przygotowanych zdjęć"
-                onPress={openPrepared}
-                variant="outline"
-                size="lg"
-                icon={<MaterialCommunityIcons name="folder-image" size={22} color="#fff" />}
-              />
-            </View>
-
-            {showPreparedGrid && PREPARED_PHOTOS.length > 0 ? (
-              <View style={styles.preparedBlock}>
-                <Text style={styles.subLabel}>Nazwa pliku pod miniaturą</Text>
-                <View style={[styles.preparedGrid, { width: preparedGridInnerWidth }]}>
-                  {PREPARED_PHOTOS.map((photo, index) => {
-                    const selected = vm.selectedPreparedId === photo.id;
-                    const col = index % PREPARED_GRID_COLS;
-                    return (
-                      <TouchableOpacity
-                        key={photo.id}
-                        onPress={() => void vm.selectPreparedPhoto(photo)}
-                        activeOpacity={0.85}
-                        style={[
-                          styles.preparedCell,
-                          {
-                            width: preparedCellWidth,
-                            marginRight: col < PREPARED_GRID_COLS - 1 ? PREPARED_GRID_GAP : 0,
-                            marginBottom: PREPARED_GRID_GAP,
-                          },
-                          selected && styles.preparedCellSelected,
-                        ]}
-                      >
-                        <View
-                          style={[
-                            styles.preparedThumbWrap,
-                            { width: preparedThumbSize, height: preparedThumbSize },
-                          ]}
-                        >
-                          <Image
-                            source={photo.source}
-                            style={{ width: preparedThumbSize, height: preparedThumbSize }}
-                            resizeMode="cover"
-                          />
-                        </View>
-                        <Text style={styles.preparedLabel} numberOfLines={2}>
-                          {photo.label}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-            ) : null}
-
+            <Text style={styles.cardTitle}>Wybierz zdjęcie</Text>
             <View style={styles.imageSection}>
               {vm.imageUri ? (
                 <Image source={{ uri: vm.imageUri }} style={styles.preview} />
               ) : (
                 <View style={styles.placeholder}>
-                  <MaterialCommunityIcons name="image-outline" size={48} color="#6b7280" />
-                  <Text style={styles.placeholderText}>Użyj jednego z przycisków powyżej</Text>
+                  <MaterialCommunityIcons name="upload" size={48} color="#6b7280" />
+                  <Text style={styles.placeholderText}>Wybierz zdjęcie</Text>
                 </View>
               )}
+              <AppButton title="Wybierz z galerii" onPress={vm.pickImage} variant="outline" size="sm" />
             </View>
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Nazwa puzzla (opcjonalnie)</Text>
@@ -250,50 +149,7 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 18,
     fontWeight: '600',
-    marginBottom: 8,
-  },
-  sourceButtons: {
-    gap: 12,
-    marginBottom: 16,
-  },
-  preparedBlock: {
-    marginBottom: 16,
-  },
-  subLabel: {
-    color: '#d1d5db',
-    fontSize: 14,
-    fontWeight: '600',
-    marginBottom: 8,
-  },
-  preparedGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignContent: 'flex-start',
-  },
-  preparedCell: {
-    padding: 8,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: 'transparent',
-    backgroundColor: 'rgba(31, 41, 55, 0.6)',
-    alignItems: 'center',
-    overflow: 'hidden',
-  },
-  preparedCellSelected: {
-    borderColor: '#a855f7',
-    backgroundColor: 'rgba(126, 34, 206, 0.2)',
-  },
-  preparedThumbWrap: {
-    borderRadius: 8,
-    overflow: 'hidden',
-    backgroundColor: '#1f2937',
-  },
-  preparedLabel: {
-    marginTop: 8,
-    color: '#e5e7eb',
-    fontSize: 11,
-    textAlign: 'center',
-    width: '100%',
+    marginBottom: 12,
   },
   imageSection: {
     alignItems: 'center',
