@@ -5,6 +5,7 @@ import { PuzzleImageRepository } from '../repositories/PuzzleImageRepository';
 import { GameRepository } from '../repositories/GameRepository';
 import { PuzzlePieceRepository } from '../repositories/PuzzlePieceRepository';
 import { DifficultyLevelRepository } from '../repositories/DifficultyLevelRepository';
+import { ImageLibraryRepository } from '../repositories/ImageLibraryRepository';
 import { generatePuzzlePieces } from '../utils/puzzleGenerator';
 import { persistPuzzleSourceImage } from '../utils/persistPuzzleSourceImage';
 
@@ -53,6 +54,8 @@ export function useGameSettingsViewModel() {
       });
       puzzleImageId = puzzleImage.id;
 
+      ImageLibraryRepository.insert(storedUri, Date.now());
+
       const timeLimitSeconds = timeLimit ? parseInt(timeLimit, 10) * 60 : null;
 
       const game = GameRepository.create({
@@ -93,6 +96,7 @@ export function useGameSettingsViewModel() {
 
   return {
     imageUri,
+    setImageUri,
     gridSize,
     setGridSize,
     timeLimit,

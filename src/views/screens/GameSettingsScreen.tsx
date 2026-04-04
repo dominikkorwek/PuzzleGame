@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, Image, TextInput, TouchableOpacity } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import { Picker } from '@react-native-picker/picker';
@@ -16,7 +16,16 @@ type Nav = NativeStackNavigationProp<RootStackParamList, 'GameSettings'>;
 
 export default function GameSettingsScreen() {
   const navigation = useNavigation<Nav>();
+  const route = useRoute<RouteProp<RootStackParamList, 'GameSettings'>>();
   const vm = useGameSettingsViewModel();
+
+  useEffect(() => {
+    const uri = route.params?.selectedImageUri;
+    if (uri) {
+      vm.setImageUri(uri);
+      navigation.setParams({ selectedImageUri: undefined });
+    }
+  }, [route.params?.selectedImageUri]);
 
   const handleStart = async () => {
     const gameId = await vm.startGame();
@@ -44,7 +53,7 @@ export default function GameSettingsScreen() {
             <GradientText style={styles.title}>Ustawienia Gry</GradientText>
           </View>
 
-          <AppCard>
+          <AppCard onPress={vm.pickImage}>
             <Text style={styles.cardTitle}>Wybierz zdjęcie</Text>
             <View style={styles.imageSection}>
               {vm.imageUri ? (
@@ -55,7 +64,13 @@ export default function GameSettingsScreen() {
                   <Text style={styles.placeholderText}>Wybierz zdjęcie</Text>
                 </View>
               )}
-              <AppButton title="Wybierz z galerii" onPress={vm.pickImage} variant="outline" size="sm" />
+              <AppButton
+                title="Wybierz z biblioteki"
+                onPress={() => navigation.navigate('ImageLibrary')}
+                variant="outline"
+                size="sm"
+                icon={<MaterialCommunityIcons name="image-multiple" size={16} color="#fff" />}
+              />
             </View>
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Nazwa puzzla (opcjonalnie)</Text>

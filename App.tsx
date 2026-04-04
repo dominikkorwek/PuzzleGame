@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AppState, AppStateStatus } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -7,10 +7,19 @@ import { Audio, InterruptionModeAndroid, InterruptionModeIOS } from 'expo-av';
 import Toast from 'react-native-toast-message';
 import AppNavigator from './src/navigation/AppNavigator';
 import { initializeDatabase } from './src/db/client';
+import { GradientBackground } from './src/views/components/GradientBackground';
+import { LoadingSpinner } from './src/views/components/LoadingSpinner';
 
 export default function App() {
+  const [dbReady, setDbReady] = useState(false);
+
   useEffect(() => {
-    initializeDatabase();
+    initializeDatabase()
+      .then(() => setDbReady(true))
+      .catch((e) => {
+        console.error('DB init failed:', e);
+        setDbReady(true);
+      });
   }, []);
 
   useEffect(() => {
@@ -57,6 +66,17 @@ export default function App() {
       soundRef.current = null;
     };
   }, []);
+
+  if (!dbReady) {
+    return (
+      <SafeAreaProvider>
+        <GradientBackground>
+          <LoadingSpinner />
+        </GradientBackground>
+        <StatusBar style="light" />
+      </SafeAreaProvider>
+    );
+  }
 
   return (
     <SafeAreaProvider>
