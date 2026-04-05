@@ -15,7 +15,7 @@ import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import { AppButton } from './AppButton';
 import { Badge } from './Badge';
 import { GridOverlay } from './GridOverlay';
-import { formatDate, formatTime } from '../../utils/formatters';
+import { formatDate, formatTime, formatTimeClock } from '../../utils/formatters';
 
 type GameWithRelations = {
   id: number;
@@ -45,6 +45,8 @@ interface GameDetailModalProps {
   visible: boolean;
   onClose: () => void;
   onResume: () => void;
+  /** Po przekroczeniu limitu — reset sesji i wejście do gry */
+  onRestartSession: () => void;
   onDelete: () => void;
   onRename: (id: number, newName: string) => void;
 }
@@ -61,6 +63,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
   visible,
   onClose,
   onResume,
+  onRestartSession,
   onDelete,
   onRename,
 }) => {
@@ -81,6 +84,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
   const { gridSize } = game.difficulty;
   const isInProgress = game.status === 'in_progress';
+  const isTimeExpired = game.status === 'time_expired';
   const placedPieces = game.pieces.filter(p => p.currentPosition !== null).length;
   const totalPieces = game.pieces.length;
 
@@ -138,13 +142,18 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
                       <MaterialCommunityIcons name="pencil" size={18} color="#9ca3af" />
                     </TouchableOpacity>
                     {isInProgress && <Badge text="W TRAKCIE" />}
+                    {isTimeExpired && (
+                      <Badge text="KONIEC CZASU" color="#ea580c" textColor="#fff" />
+                    )}
                   </>
                 )}
               </View>
               <Text style={styles.description}>
                 {isInProgress
                   ? 'Gra w trakcie - kontynuuj aby ukończyć'
-                  : 'Informacje o ukończonym puzzle'}
+                  : isTimeExpired
+                    ? 'Limit czasu został przekroczony — możesz zacząć tę samą układankę od nowa'
+                    : 'Informacje o ukończonym puzzle'}
               </Text>
             </View>
 
@@ -154,12 +163,18 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
             </View>
 
             <View style={styles.metaGrid}>
-              {isInProgress ? (
+              {isInProgress || isTimeExpired ? (
                 <>
                   <MetaItem label="Data rozpoczęcia" value={formatDate(game.startedAt)} />
                   <MetaItem label="Dotychczasowy czas" value={formatTime(game.elapsedTimeSeconds)} />
                   <MetaItem label="Wymiary" value={`${gridSize}x${gridSize}`} />
                   <MetaItem label="Postęp" value={`${placedPieces}/${totalPieces} kawałków`} />
+                  {game.timeLimitSeconds != null && (
+                    <MetaItem
+                      label="Limit czasu"
+                      value={formatTimeClock(game.timeLimitSeconds)}
+                    />
+                  )}
                 </>
               ) : (
                 <>
@@ -179,6 +194,16 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
                     onPress={onResume}
                     variant="gradient"
                     icon={<Ionicons name="play" size={18} color="#fff" />}
+                  />
+                </View>
+              )}
+              {isTimeExpired && (
+                <View style={styles.buttonItem}>
+                  <AppButton
+                    title="Zacznij ponownie"
+                    onPress={onRestartSession}
+                    variant="gradient"
+                    icon={<Ionicons name="refresh" size={18} color="#fff" />}
                   />
                 </View>
               )}

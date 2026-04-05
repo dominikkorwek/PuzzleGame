@@ -59,13 +59,17 @@ export function useGameViewModel(gameId: number) {
     const game = await GameRepository.getById(gameId);
     if (!game) return;
 
+    const isTimeExpired = game.status === 'time_expired';
+
     setState((prev) => ({
       ...prev,
       game,
       pieces: game.pieces ?? [],
       elapsedTime: Number(game.elapsedTimeSeconds) || 0,
       isLoading: false,
-      timeExpired: false,
+      timeExpired: isTimeExpired,
+      isPaused: isTimeExpired,
+      showPauseModal: isTimeExpired,
     }));
   }, [gameId]);
 
@@ -74,9 +78,16 @@ export function useGameViewModel(gameId: number) {
   }, [loadGame]);
 
   const gameIdForTimer = state.game?.id ?? null;
+  const gameStatus = state.game?.status;
 
   useEffect(() => {
-    if (state.isLoading || state.isPaused || state.showCompleteModal || gameIdForTimer == null) {
+    if (
+      state.isLoading ||
+      state.isPaused ||
+      state.showCompleteModal ||
+      gameIdForTimer == null ||
+      gameStatus !== 'in_progress'
+    ) {
       return;
     }
 
@@ -89,38 +100,41 @@ export function useGameViewModel(gameId: number) {
       lastTickAt = now;
 
       setState((prev) => {
-        if (!prev.game) return prev;
+        if (!prev.game || prev.game.status !== 'in_progress') return prev;
 
         const elapsedRaw = Number(prev.elapsedTime);
         const baseElapsed = Number.isFinite(elapsedRaw) ? elapsedRaw : 0;
         const newTime = baseElapsed + deltaSec;
         const limitSec = effectiveTimeLimitSeconds(prev.game.timeLimitSeconds);
 
-        if (
-          newTime % ELAPSED_DB_EVERY_SEC === 0 ||
-          (limitSec !== null && newTime >= limitSec)
-        ) {
-          GameRepository.update(prev.game.id, { elapsedTimeSeconds: newTime });
-        }
-
         if (limitSec !== null && newTime >= limitSec) {
+          GameRepository.update(prev.game.id, {
+            elapsedTimeSeconds: newTime,
+            status: 'time_expired',
+          });
           queueMicrotask(() => {
             Toast.show({ type: 'error', text1: 'Czas się skończył!' });
           });
           return {
             ...prev,
+            game: { ...prev.game, status: 'time_expired' },
             elapsedTime: newTime,
             isPaused: true,
             showPauseModal: true,
             timeExpired: true,
           };
         }
+
+        if (newTime % ELAPSED_DB_EVERY_SEC === 0) {
+          GameRepository.update(prev.game.id, { elapsedTimeSeconds: newTime });
+        }
+
         return { ...prev, elapsedTime: newTime };
       });
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [state.isLoading, state.isPaused, state.showCompleteModal, gameIdForTimer]);
+  }, [state.isLoading, state.isPaused, state.showCompleteModal, gameIdForTimer, gameStatus]);
 
   const selectPiece = useCallback((pieceId: number) => {
     setState((prev) => {
@@ -143,15 +157,25 @@ export function useGameViewModel(gameId: number) {
 
     const afterMove = (newPieces: PuzzlePiece[]): GameState => {
       const isComplete = checkIfComplete(newPieces);
+      const completedAt = Date.now();
       if (isComplete && prev.game) {
         GameRepository.update(prev.game.id, {
           status: 'completed',
-          completedAt: Date.now(),
+          completedAt,
           elapsedTimeSeconds: prev.elapsedTime,
         });
       }
       return {
         ...prev,
+        game:
+          isComplete && prev.game
+            ? {
+                ...prev.game,
+                status: 'completed',
+                completedAt,
+                elapsedTimeSeconds: prev.elapsedTime,
+              }
+            : prev.game,
         pieces: newPieces,
         selectedPieceId: null,
         showCompleteModal: isComplete,
@@ -270,10 +294,10 @@ export function useGameViewModel(gameId: number) {
 
   const resetGame = () => {
     if (!state.game) return;
-    PuzzlePieceRepository.resetPositions(state.game.id);
-    GameRepository.update(state.game.id, { elapsedTimeSeconds: 0 });
+    GameRepository.restartSession(state.game.id);
     setState((prev) => ({
       ...prev,
+      game: prev.game ? { ...prev.game, status: 'in_progress' } : null,
       pieces: prev.pieces.map((p) => ({ ...p, currentPosition: null })),
       elapsedTime: 0,
       selectedPieceId: null,

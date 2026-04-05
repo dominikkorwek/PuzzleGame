@@ -65,7 +65,8 @@ export default function GalleryScreen() {
           <View>
             <GradientText style={styles.title}>Galeria Puzzli</GradientText>
             <Text style={styles.subtitle}>
-              {vm.completedCount} ukończonych, {vm.inProgressCount} w trakcie
+              {vm.completedCount} ukończonych · {vm.inProgressCount} w trakcie · {vm.timeExpiredCount}{' '}
+              z limitem po czasie
             </Text>
           </View>
         </View>
@@ -112,9 +113,17 @@ export default function GalleryScreen() {
           visible={vm.selectedGame !== null}
           onClose={() => vm.setSelectedGame(null)}
           onResume={() => {
-            if (vm.selectedGame) {
+            const g = vm.selectedGame;
+            if (g) {
               vm.setSelectedGame(null);
-              navigation.navigate('Game', { gameId: vm.selectedGame.id });
+              navigation.navigate('Game', { gameId: g.id });
+            }
+          }}
+          onRestartSession={() => {
+            const g = vm.selectedGame;
+            if (g) {
+              vm.restartGame(g.id);
+              navigation.navigate('Game', { gameId: g.id });
             }
           }}
           onDelete={() => {

@@ -43,6 +43,7 @@ export function useGalleryViewModel() {
 
   const completedCount = allGames.filter((g) => g.status === 'completed').length;
   const inProgressCount = allGames.filter((g) => g.status === 'in_progress').length;
+  const timeExpiredCount = allGames.filter((g) => g.status === 'time_expired').length;
 
   const deleteGame = (id: number) => {
     GameRepository.deleteGame(id);
@@ -58,6 +59,15 @@ export function useGalleryViewModel() {
     Toast.show({ type: 'success', text1: 'Nazwa została zmieniona' });
   };
 
+  const restartGame = (id: number) => {
+    GameRepository.restartSession(id);
+    setSelectedGame(null);
+    loadGames();
+    queueMicrotask(() => {
+      Toast.show({ type: 'success', text1: 'Możesz zagrać od nowa' });
+    });
+  };
+
   return {
     games: filteredGames,
     sortBy,
@@ -68,8 +78,10 @@ export function useGalleryViewModel() {
     setSelectedGame,
     completedCount,
     inProgressCount,
+    timeExpiredCount,
     deleteGame,
     renameGame,
+    restartGame,
     refresh: loadGames,
   };
 }

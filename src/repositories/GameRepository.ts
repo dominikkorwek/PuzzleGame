@@ -1,6 +1,7 @@
 import { eq, desc, sql } from 'drizzle-orm';
 import { db } from '../db/client';
 import { games, puzzlePieces, difficultyLevels, puzzleImages, NewGame, Game, PuzzlePiece, PuzzleImage, DifficultyLevel } from '../db/schema';
+import { PuzzlePieceRepository } from './PuzzlePieceRepository';
 
 export type GameWithRelations = Game & {
   image: PuzzleImage;
@@ -15,6 +16,15 @@ export const GameRepository = {
 
   update(id: number, data: Partial<NewGame>): void {
     db.update(games).set(data).where(eq(games.id, id)).run();
+  },
+
+  /** Kawałki z powrotem do tacki, czas 0, status ponownie w toku (po limicie lub reset z gry). */
+  restartSession(gameId: number): void {
+    PuzzlePieceRepository.resetPositions(gameId);
+    db.update(games)
+      .set({ elapsedTimeSeconds: 0, status: 'in_progress' })
+      .where(eq(games.id, gameId))
+      .run();
   },
 
   async getById(id: number): Promise<GameWithRelations | undefined> {

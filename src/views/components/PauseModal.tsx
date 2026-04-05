@@ -25,7 +25,7 @@ export const PauseModal: React.FC<PauseModalProps> = ({
           <Text style={styles.title}>{timeExpired ? 'Koniec czasu' : 'Pauza'}</Text>
           <Text style={styles.subtitle}>
             {timeExpired
-              ? 'Przekroczyłeś limit czasu. Możesz zresetować grę lub wrócić do menu.'
+              ? 'Przekroczyłeś limit czasu. Możesz zacząć ponownie od czystej planszy lub wrócić do menu.'
               : 'Wybierz jedną z opcji aby kontynuować'}
           </Text>
 
@@ -39,7 +39,7 @@ export const PauseModal: React.FC<PauseModalProps> = ({
               />
             )}
             <AppButton
-              title="Reset gry"
+              title={timeExpired ? 'Zacznij ponownie' : 'Reset gry'}
               variant="outline"
               icon={<MaterialCommunityIcons name="restart" size={20} color="#fff" />}
               onPress={onReset}
