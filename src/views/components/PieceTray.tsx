@@ -68,14 +68,18 @@ const PieceTrayInner = forwardRef<View, PieceTrayProps>(function PieceTray(
     <View ref={setTrayRef} style={styles.container} onLayout={onTrayLayout}>
       <Pressable style={styles.pressableColumn} onPress={() => onTrayAreaPress?.()}>
         <Text style={styles.header}>Dostępne kawałki ({pieces.length})</Text>
-        {pieces.length === 0 ? (
-          <View style={styles.emptyTrayRow} accessibilityLabel="Obszar dostępnych kawałków">
-            {/* Ta sama geometria co jeden kafelek w siatce (PieceItem wrapperTray + kwadrat) — bez skoku wysokości */}
-            <View style={styles.emptyTrayCell} />
-          </View>
-        ) : (
-          <View style={styles.grid}>
-            {pieces.map((item) => (
+        <View style={styles.grid}>
+          {pieces.length === 0 ? (
+            <View
+              style={styles.emptyTrayOuter}
+              accessibilityLabel="Obszar dostępnych kawałków"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              <View style={styles.emptyTrayInner} />
+            </View>
+          ) : (
+            pieces.map((item) => (
               <PieceItem
                 key={item.id}
                 piece={item}
@@ -86,9 +90,9 @@ const PieceTrayInner = forwardRef<View, PieceTrayProps>(function PieceTray(
                 onDragMove={onPieceDragMove}
                 onDragEnd={onPieceDragEnd}
               />
-            ))}
-          </View>
-        )}
+            ))
+          )}
+        </View>
       </Pressable>
     </View>
   );
@@ -102,6 +106,7 @@ const styles = StyleSheet.create({
   },
   pressableColumn: {
     width: '100%',
+    maxWidth: '100%',
   },
   header: {
     color: '#d1d5db',
@@ -112,17 +117,21 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    alignItems: 'flex-start',
+    alignContent: 'flex-start',
     paddingBottom: 16,
   },
-  emptyTrayRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingBottom: 16,
-  },
-  emptyTrayCell: {
+  /** Jak PieceItem: wrapperTray + wewnętrzny kwadrat z obramowaniem (tu przezroczystym) — ten sam box model */
+  emptyTrayOuter: {
     width: TRAY_PIECE_WIDTH_PCT,
     margin: TRAY_PIECE_MARGIN_PCT,
+    alignSelf: 'flex-start',
+  },
+  emptyTrayInner: {
+    width: '100%',
     aspectRatio: 1,
     borderRadius: 4,
+    borderWidth: 1,
+    borderColor: 'transparent',
   },
 });
