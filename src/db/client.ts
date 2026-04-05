@@ -18,6 +18,17 @@ expoDb.execSync('PRAGMA foreign_keys = ON;');
 
 export const db = drizzle(expoDb, { schema });
 
+function ensureGamesTimeLimitColumn() {
+  try {
+    expoDb.execSync('ALTER TABLE games ADD COLUMN time_limit_seconds INTEGER');
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : String(e);
+    if (!/duplicate column|already exists/i.test(msg)) {
+      console.warn('ensureGamesTimeLimitColumn:', e);
+    }
+  }
+}
+
 export async function initializeDatabase() {
   expoDb.execSync(`
     CREATE TABLE IF NOT EXISTS difficulty_levels (
@@ -59,6 +70,8 @@ export async function initializeDatabase() {
       is_bundled INTEGER NOT NULL DEFAULT 0
     );
   `);
+
+  ensureGamesTimeLimitColumn();
 
   seedDifficultyLevels();
   await seedImageLibrary();
