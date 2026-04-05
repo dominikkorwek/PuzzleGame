@@ -22,7 +22,13 @@ export const GameRepository = {
       where: eq(games.id, id),
       with: { image: true, difficulty: true, pieces: true },
     });
-    return result as GameWithRelations | undefined;
+    if (!result) return undefined;
+
+    /** Pełny wiersz z `games` — relacyjne findFirst potrafi nie zwracać części pól (np. time_limit_seconds). */
+    const baseRow = db.select().from(games).where(eq(games.id, id)).get();
+    if (!baseRow) return undefined;
+
+    return { ...result, ...baseRow } as GameWithRelations;
   },
 
   async getInProgress(): Promise<GameWithRelations | undefined> {

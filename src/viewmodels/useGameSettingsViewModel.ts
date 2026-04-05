@@ -56,7 +56,10 @@ export function useGameSettingsViewModel() {
 
       ImageLibraryRepository.insert(storedUri, Date.now());
 
-      const timeLimitSeconds = timeLimit ? parseInt(timeLimit, 10) * 60 : null;
+      const trimmed = timeLimit.trim();
+      const minutes = trimmed === '' ? NaN : parseInt(trimmed, 10);
+      const timeLimitSeconds =
+        trimmed !== '' && Number.isFinite(minutes) && minutes > 0 ? minutes * 60 : null;
 
       const game = GameRepository.create({
         imageId: puzzleImage.id,

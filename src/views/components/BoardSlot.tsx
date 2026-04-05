@@ -33,7 +33,7 @@ export const BoardSlot: React.FC<BoardSlotProps> = ({
   showCorrectPosition = false,
 }) => {
   const isCorrect = piece !== null && piece.correctPosition === position;
-  const emptyShowsTarget = selectedPieceId !== null;
+  const emptyShowsTarget = selectedPieceId !== null || draggingPieceId !== null;
   const pieceIsSelected = piece !== null && selectedPieceId === piece.id;
 
   const slotStyle = piece

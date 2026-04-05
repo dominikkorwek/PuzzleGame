@@ -1,7 +1,7 @@
 import React, { forwardRef, memo, useCallback, useRef } from 'react';
 import { LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
 import { BoardRect } from '../../utils/boardGeometry';
-import { PieceItem } from './PieceItem';
+import { PieceItem, TRAY_PIECE_MARGIN_PCT, TRAY_PIECE_WIDTH_PCT } from './PieceItem';
 
 interface PieceData {
   id: number;
@@ -69,25 +69,25 @@ const PieceTrayInner = forwardRef<View, PieceTrayProps>(function PieceTray(
       <Pressable style={styles.pressableColumn} onPress={() => onTrayAreaPress?.()}>
         <Text style={styles.header}>Dostępne kawałki ({pieces.length})</Text>
         {pieces.length === 0 ? (
-          <View style={styles.emptyTrayHit} accessibilityLabel="Obszar dostępnych kawałków" />
+          <View style={styles.emptyTrayRow} accessibilityLabel="Obszar dostępnych kawałków">
+            {/* Ta sama geometria co jeden kafelek w siatce (PieceItem wrapperTray + kwadrat) — bez skoku wysokości */}
+            <View style={styles.emptyTrayCell} />
+          </View>
         ) : (
-          <>
-            <View style={styles.grid}>
-              {pieces.map((item) => (
-                <PieceItem
-                  key={item.id}
-                  piece={item}
-                  isSelected={selectedPieceId === item.id}
-                  isDragSource={draggingPieceId === item.id}
-                  onPress={() => onPiecePress(item.id)}
-                  onDragStart={onPieceDragStart}
-                  onDragMove={onPieceDragMove}
-                  onDragEnd={onPieceDragEnd}
-                />
-              ))}
-            </View>
-            <View style={styles.trayTapFiller} />
-          </>
+          <View style={styles.grid}>
+            {pieces.map((item) => (
+              <PieceItem
+                key={item.id}
+                piece={item}
+                isSelected={selectedPieceId === item.id}
+                isDragSource={draggingPieceId === item.id}
+                onPress={() => onPiecePress(item.id)}
+                onDragStart={onPieceDragStart}
+                onDragMove={onPieceDragMove}
+                onDragEnd={onPieceDragEnd}
+              />
+            ))}
+          </View>
         )}
       </Pressable>
     </View>
@@ -98,7 +98,7 @@ export const PieceTray = memo(PieceTrayInner);
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    width: '100%',
   },
   pressableColumn: {
     width: '100%',
@@ -114,12 +114,15 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     paddingBottom: 16,
   },
-  emptyTrayHit: {
-    minHeight: 120,
-    marginBottom: 8,
+  emptyTrayRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingBottom: 16,
   },
-  trayTapFiller: {
-    minHeight: 100,
-    width: '100%',
+  emptyTrayCell: {
+    width: TRAY_PIECE_WIDTH_PCT,
+    margin: TRAY_PIECE_MARGIN_PCT,
+    aspectRatio: 1,
+    borderRadius: 4,
   },
 });

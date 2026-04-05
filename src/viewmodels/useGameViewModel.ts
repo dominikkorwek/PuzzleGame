@@ -7,6 +7,13 @@ import { checkIfComplete } from '../utils/puzzleGenerator';
 
 const ELAPSED_DB_EVERY_SEC = 5;
 
+function effectiveTimeLimitSeconds(raw: number | null | undefined): number | null {
+  if (raw == null) return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return Math.floor(n);
+}
+
 interface GameState {
   game: GameWithRelations | null;
   pieces: PuzzlePiece[];
@@ -16,6 +23,8 @@ interface GameState {
   showPauseModal: boolean;
   showCompleteModal: boolean;
   isLoading: boolean;
+  /** Limit czasu wyczerpany — brak wznowienia, tylko reset lub wyjście */
+  timeExpired: boolean;
 }
 
 export function useGameViewModel(gameId: number) {
@@ -28,6 +37,7 @@ export function useGameViewModel(gameId: number) {
     showPauseModal: false,
     showCompleteModal: false,
     isLoading: true,
+    timeExpired: false,
   });
 
   const gameIdRef = useRef(gameId);
@@ -53,8 +63,9 @@ export function useGameViewModel(gameId: number) {
       ...prev,
       game,
       pieces: game.pieces ?? [],
-      elapsedTime: game.elapsedTimeSeconds,
+      elapsedTime: Number(game.elapsedTimeSeconds) || 0,
       isLoading: false,
+      timeExpired: false,
     }));
   }, [gameId]);
 
@@ -62,40 +73,61 @@ export function useGameViewModel(gameId: number) {
     loadGame();
   }, [loadGame]);
 
+  const gameIdForTimer = state.game?.id ?? null;
+
   useEffect(() => {
-    if (state.isLoading || state.isPaused || state.showCompleteModal || !state.game) {
+    if (state.isLoading || state.isPaused || state.showCompleteModal || gameIdForTimer == null) {
       return;
     }
 
+    let lastTickAt = Date.now();
+
     const interval = setInterval(() => {
+      const now = Date.now();
+      const rawDelta = Math.round((now - lastTickAt) / 1000);
+      const deltaSec = Math.max(1, rawDelta);
+      lastTickAt = now;
+
       setState((prev) => {
         if (!prev.game) return prev;
 
-        const newTime = prev.elapsedTime + 1;
+        const elapsedRaw = Number(prev.elapsedTime);
+        const baseElapsed = Number.isFinite(elapsedRaw) ? elapsedRaw : 0;
+        const newTime = baseElapsed + deltaSec;
+        const limitSec = effectiveTimeLimitSeconds(prev.game.timeLimitSeconds);
 
         if (
           newTime % ELAPSED_DB_EVERY_SEC === 0 ||
-          (prev.game.timeLimitSeconds && newTime >= prev.game.timeLimitSeconds)
+          (limitSec !== null && newTime >= limitSec)
         ) {
           GameRepository.update(prev.game.id, { elapsedTimeSeconds: newTime });
         }
 
-        if (prev.game.timeLimitSeconds && newTime >= prev.game.timeLimitSeconds) {
+        if (limitSec !== null && newTime >= limitSec) {
           Toast.show({ type: 'error', text1: 'Czas się skończył!' });
-          return { ...prev, elapsedTime: newTime, isPaused: true, showPauseModal: true };
+          return {
+            ...prev,
+            elapsedTime: newTime,
+            isPaused: true,
+            showPauseModal: true,
+            timeExpired: true,
+          };
         }
         return { ...prev, elapsedTime: newTime };
       });
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [state.isLoading, state.isPaused, state.showCompleteModal, state.game]);
+  }, [state.isLoading, state.isPaused, state.showCompleteModal, gameIdForTimer]);
 
   const selectPiece = useCallback((pieceId: number) => {
-    setState((prev) => ({
-      ...prev,
-      selectedPieceId: prev.selectedPieceId === pieceId ? null : pieceId,
-    }));
+    setState((prev) => {
+      if (prev.isPaused || prev.timeExpired) return prev;
+      return {
+        ...prev,
+        selectedPieceId: prev.selectedPieceId === pieceId ? null : pieceId,
+      };
+    });
   }, []);
 
   const applyPlaceOrMovePiece = useCallback((prev: GameState, pieceId: number, targetPosition: number): GameState | null => {
@@ -155,6 +187,7 @@ export function useGameViewModel(gameId: number) {
 
   const placePieceById = useCallback((pieceId: number, position: number) => {
     setState((prev) => {
+      if (prev.isPaused || prev.timeExpired) return prev;
       const next = applyPlaceOrMovePiece(prev, pieceId, position);
       return next ?? prev;
     });
@@ -162,6 +195,7 @@ export function useGameViewModel(gameId: number) {
 
   const returnPieceToTray = useCallback((pieceId: number) => {
     setState((prev) => {
+      if (prev.isPaused || prev.timeExpired) return prev;
       const piece = prev.pieces.find((p) => p.id === pieceId);
       if (!piece || piece.currentPosition === null) return prev;
 
@@ -194,6 +228,7 @@ export function useGameViewModel(gameId: number) {
 
   const tapBoardCell = useCallback((position: number) => {
     setState((prev) => {
+      if (prev.isPaused || prev.timeExpired) return prev;
       const pieceHere = prev.pieces.find((p) => p.currentPosition === position);
 
       if (!pieceHere) {
@@ -217,12 +252,19 @@ export function useGameViewModel(gameId: number) {
 
   const pause = () =>
     setState((prev) => {
+      if (prev.timeExpired) return prev;
       if (prev.game) {
-        GameRepository.update(prev.game.id, { elapsedTimeSeconds: prev.elapsedTime });
+        GameRepository.update(prev.game.id, {
+          elapsedTimeSeconds: Number(prev.elapsedTime) || 0,
+        });
       }
       return { ...prev, isPaused: true, showPauseModal: true };
     });
-  const resumeGame = () => setState((prev) => ({ ...prev, isPaused: false, showPauseModal: false }));
+  const resumeGame = () =>
+    setState((prev) => {
+      if (prev.timeExpired) return prev;
+      return { ...prev, isPaused: false, showPauseModal: false };
+    });
 
   const resetGame = () => {
     if (!state.game) return;
@@ -235,6 +277,7 @@ export function useGameViewModel(gameId: number) {
       selectedPieceId: null,
       isPaused: false,
       showPauseModal: false,
+      timeExpired: false,
     }));
     Toast.show({ type: 'success', text1: 'Gra zresetowana!' });
   };

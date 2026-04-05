@@ -73,6 +73,7 @@ export default function GameScreen() {
 
   const handlePieceDragStart = useCallback((pieceId: number, pageX: number, pageY: number) => {
     const v = vmRef.current;
+    if (v.isPaused || v.timeExpired) return;
     const p = v.pieces.find((x) => x.id === pieceId);
     if (!p) return;
     draggingRef.current = { pieceId, imageUri: p.imageUri, pageX, pageY };
@@ -282,6 +283,7 @@ export default function GameScreen() {
 
       <PauseModal
         visible={vm.showPauseModal}
+        timeExpired={vm.timeExpired}
         onResume={vm.resumeGame}
         onReset={vm.resetGame}
         onExit={() => {
