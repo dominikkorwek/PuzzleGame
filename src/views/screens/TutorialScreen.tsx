@@ -30,9 +30,6 @@ export default function TutorialScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <Text style={styles.title}>Jak grać?</Text>
-        <Text style={styles.subtitle}>
-          Sterowanie na filmie albo przycisk „Odtwórz”.
-        </Text>
 
         <View style={styles.videoCard} collapsable={false}>
           <VideoView
@@ -44,14 +41,6 @@ export default function TutorialScreen() {
             {...(Platform.OS === 'android' ? { surfaceType: 'textureView' as const } : {})}
           />
         </View>
-
-        <AppButton
-          title="Odtwórz"
-          onPress={() => player.play()}
-          variant="gradient"
-          size="lg"
-          icon={<Ionicons name="play" size={20} color="#fff" />}
-        />
 
         <AppButton
           title="Wróć do menu"
@@ -79,12 +68,6 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 24,
     fontWeight: '700',
-    textAlign: 'center',
-  },
-  subtitle: {
-    color: '#9ca3af',
-    fontSize: 14,
-    lineHeight: 20,
     textAlign: 'center',
   },
   videoCard: {
