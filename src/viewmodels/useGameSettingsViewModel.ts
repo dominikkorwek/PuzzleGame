@@ -5,15 +5,12 @@ import { PuzzleImageRepository } from '../repositories/PuzzleImageRepository';
 import { GameRepository } from '../repositories/GameRepository';
 import { PuzzlePieceRepository } from '../repositories/PuzzlePieceRepository';
 import { DifficultyLevelRepository } from '../repositories/DifficultyLevelRepository';
+import { ImageLibraryRepository } from '../repositories/ImageLibraryRepository';
 import { generatePuzzlePieces } from '../utils/puzzleGenerator';
 import { persistPuzzleSourceImage } from '../utils/persistPuzzleSourceImage';
-import { resolveBundledImageUri } from '../utils/resolveBundledImageUri';
-import { PreparedPhoto } from '../config/preparedPhotos';
 
 export function useGameSettingsViewModel() {
   const [imageUri, setImageUri] = useState<string>('');
-  /** `null` = wybrano z galerii lub nic; inaczej id gotowego presetu */
-  const [selectedPreparedId, setSelectedPreparedId] = useState<string | null>(null);
   const [gridSize, setGridSize] = useState(3);
   const [timeLimit, setTimeLimit] = useState('');
   const [puzzleName, setPuzzleName] = useState('');
@@ -28,18 +25,7 @@ export function useGameSettingsViewModel() {
     });
 
     if (!result.canceled && result.assets[0]) {
-      setSelectedPreparedId(null);
       setImageUri(result.assets[0].uri);
-    }
-  };
-
-  const selectPreparedPhoto = async (photo: PreparedPhoto) => {
-    try {
-      const uri = await resolveBundledImageUri(photo.source);
-      setSelectedPreparedId(photo.id);
-      setImageUri(uri);
-    } catch {
-      Toast.show({ type: 'error', text1: 'Nie udało się wczytać gotowego zdjęcia' });
     }
   };
 
@@ -67,6 +53,8 @@ export function useGameSettingsViewModel() {
         createdAt: Date.now(),
       });
       puzzleImageId = puzzleImage.id;
+
+      ImageLibraryRepository.insert(storedUri, Date.now());
 
       const timeLimitSeconds = timeLimit ? parseInt(timeLimit, 10) * 60 : null;
 
@@ -108,7 +96,7 @@ export function useGameSettingsViewModel() {
 
   return {
     imageUri,
-    selectedPreparedId,
+    setImageUri,
     gridSize,
     setGridSize,
     timeLimit,
@@ -116,7 +104,6 @@ export function useGameSettingsViewModel() {
     puzzleName,
     setPuzzleName,
     pickImage,
-    selectPreparedPhoto,
     startGame,
     isCreating,
   };

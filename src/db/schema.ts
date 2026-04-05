@@ -37,6 +37,13 @@ export const puzzlePieces = sqliteTable('puzzle_pieces', {
   imageUri: text('image_uri').notNull(),
 });
 
+export const imageLibrary = sqliteTable('image_library', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  imageUri: text('image_uri').notNull().unique(),
+  dateAdded: integer('date_added').notNull(),
+  isBundled: integer('is_bundled').notNull().default(0),
+});
+
 export const difficultyLevelsRelations = relations(difficultyLevels, ({ many }) => ({
   games: many(games),
 }));
@@ -63,3 +70,5 @@ export type Game = typeof games.$inferSelect;
 export type NewGame = typeof games.$inferInsert;
 export type PuzzlePiece = typeof puzzlePieces.$inferSelect;
 export type NewPuzzlePiece = typeof puzzlePieces.$inferInsert;
+export type ImageLibraryEntry = typeof imageLibrary.$inferSelect;
+export type NewImageLibraryEntry = typeof imageLibrary.$inferInsert;
