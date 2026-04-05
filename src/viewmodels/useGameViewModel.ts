@@ -104,7 +104,9 @@ export function useGameViewModel(gameId: number) {
         }
 
         if (limitSec !== null && newTime >= limitSec) {
-          Toast.show({ type: 'error', text1: 'Czas się skończył!' });
+          queueMicrotask(() => {
+            Toast.show({ type: 'error', text1: 'Czas się skończył!' });
+          });
           return {
             ...prev,
             elapsedTime: newTime,
@@ -279,7 +281,9 @@ export function useGameViewModel(gameId: number) {
       showPauseModal: false,
       timeExpired: false,
     }));
-    Toast.show({ type: 'success', text1: 'Gra zresetowana!' });
+    queueMicrotask(() => {
+      Toast.show({ type: 'success', text1: 'Gra zresetowana!' });
+    });
   };
 
   const dismissComplete = () => {
