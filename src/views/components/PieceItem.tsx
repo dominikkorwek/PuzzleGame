@@ -50,11 +50,15 @@ const PieceItemInner: React.FC<PieceItemProps> = ({
   onPressRef.current = onPress;
 
   useEffect(() => {
+    if (variant === 'board') {
+      scale.setValue(1);
+      return;
+    }
     Animated.spring(scale, {
       toValue: isSelected ? 1.05 : 1,
       useNativeDriver: true,
     }).start();
-  }, [isSelected, scale]);
+  }, [isSelected, scale, variant]);
 
   const clearLongPressTimer = () => {
     if (longPressTimer.current) {

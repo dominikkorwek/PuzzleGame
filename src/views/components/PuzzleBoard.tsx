@@ -15,6 +15,8 @@ interface PuzzleBoardProps {
   pieces: PieceData[];
   selectedPieceId: number | null;
   draggingPieceId: number | null;
+  /** Komórka pod palcem podczas przeciągania (page coordinates → plansza) */
+  dropHoverPosition?: number | null;
   onCellTap: (position: number) => void;
   onPieceDragStart: (pieceId: number, pageX: number, pageY: number) => void;
   onPieceDragMove: (pageX: number, pageY: number) => void;
@@ -33,6 +35,7 @@ const PuzzleBoardInner = forwardRef<View, PuzzleBoardProps>(function PuzzleBoard
     pieces,
     selectedPieceId,
     draggingPieceId,
+    dropHoverPosition = null,
     onCellTap,
     onPieceDragStart,
     onPieceDragMove,
@@ -79,6 +82,7 @@ const PuzzleBoardInner = forwardRef<View, PuzzleBoardProps>(function PuzzleBoard
                 piece={piece}
                 selectedPieceId={selectedPieceId}
                 draggingPieceId={draggingPieceId}
+                dropHoverPosition={dropHoverPosition}
                 onCellTap={onCellTap}
                 onPieceDragStart={onPieceDragStart}
                 onPieceDragMove={onPieceDragMove}
