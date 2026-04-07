@@ -1,7 +1,8 @@
-import React, { useEffect, useRef } from 'react';
-import { Animated, Image, StyleSheet, View } from 'react-native';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
+import { Animated, StyleSheet, View } from 'react-native';
 
 export interface DragGhostSnapshot {
+  pieceId: number;
   imageUri: string;
   pageX: number;
   pageY: number;
@@ -11,6 +12,8 @@ interface DragGhostOverlayProps {
   active: boolean;
   getDragging: () => DragGhostSnapshot | null;
   ghostSize: number;
+  /** Inkrementowany przy każdym dragu — unikalny key dla Image (cache / stara bitmapa). */
+  ghostSessionKey: number;
 }
 
 /**
@@ -20,17 +23,35 @@ export const DragGhostOverlay: React.FC<DragGhostOverlayProps> = ({
   active,
   getDragging,
   ghostSize,
+  ghostSessionKey,
 }) => {
   const tx = useRef(new Animated.Value(0)).current;
   const ty = useRef(new Animated.Value(0)).current;
   const rafRef = useRef<number | null>(null);
 
+  /** useEffect kończy się po pierwszym rysowaniu — stare tx/ty z poprzedniego dragu przez 1+ klatek pokazywały poprzedni klocek w miejscu zrzutu. */
+  const stopRaf = () => {
+    if (rafRef.current != null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+  };
+
+  useLayoutEffect(() => {
+    if (!active) {
+      stopRaf();
+      return;
+    }
+    const half = ghostSize / 2;
+    const d0 = getDragging();
+    if (d0) {
+      tx.setValue(d0.pageX - half);
+      ty.setValue(d0.pageY - half);
+    }
+  }, [active, getDragging, ghostSize, tx, ty]);
+
   useEffect(() => {
     if (!active) {
-      if (rafRef.current != null) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      }
       return;
     }
 
@@ -46,20 +67,12 @@ export const DragGhostOverlay: React.FC<DragGhostOverlayProps> = ({
       rafRef.current = requestAnimationFrame(tick);
     };
 
-    const d0 = getDragging();
-    if (d0) {
-      tx.setValue(d0.pageX - half);
-      ty.setValue(d0.pageY - half);
-    }
     rafRef.current = requestAnimationFrame(tick);
 
     return () => {
-      if (rafRef.current != null) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      }
+      stopRaf();
     };
-  }, [active, getDragging, ghostSize]);
+  }, [active, getDragging, ghostSize, tx, ty]);
 
   if (!active) return null;
 
@@ -69,6 +82,7 @@ export const DragGhostOverlay: React.FC<DragGhostOverlayProps> = ({
   return (
     <View pointerEvents="none" style={styles.overlay}>
       <Animated.Image
+        key={ghostSessionKey}
         source={{ uri: snap.imageUri }}
         style={[
           styles.ghost,

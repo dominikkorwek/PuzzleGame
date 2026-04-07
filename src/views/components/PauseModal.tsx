@@ -5,28 +5,41 @@ import { AppButton } from './AppButton';
 
 interface PauseModalProps {
   visible: boolean;
+  timeExpired?: boolean;
   onResume: () => void;
   onReset: () => void;
   onExit: () => void;
 }
 
-export const PauseModal: React.FC<PauseModalProps> = ({ visible, onResume, onReset, onExit }) => {
+export const PauseModal: React.FC<PauseModalProps> = ({
+  visible,
+  timeExpired = false,
+  onResume,
+  onReset,
+  onExit,
+}) => {
   return (
     <Modal visible={visible} transparent animationType="fade">
       <View style={styles.overlay}>
         <View style={styles.card}>
-          <Text style={styles.title}>Pauza</Text>
-          <Text style={styles.subtitle}>Wybierz jedną z opcji aby kontynuować</Text>
+          <Text style={styles.title}>{timeExpired ? 'Koniec czasu' : 'Pauza'}</Text>
+          <Text style={styles.subtitle}>
+            {timeExpired
+              ? 'Przekroczyłeś limit czasu. Możesz zacząć ponownie od czystej planszy lub wrócić do menu.'
+              : 'Wybierz jedną z opcji aby kontynuować'}
+          </Text>
 
           <View style={styles.buttons}>
+            {!timeExpired && (
+              <AppButton
+                title="Wznów grę"
+                variant="gradient"
+                icon={<Ionicons name="play" size={20} color="#fff" />}
+                onPress={onResume}
+              />
+            )}
             <AppButton
-              title="Wznów grę"
-              variant="gradient"
-              icon={<Ionicons name="play" size={20} color="#fff" />}
-              onPress={onResume}
-            />
-            <AppButton
-              title="Reset gry"
+              title={timeExpired ? 'Zacznij ponownie' : 'Reset gry'}
               variant="outline"
               icon={<MaterialCommunityIcons name="restart" size={20} color="#fff" />}
               onPress={onReset}

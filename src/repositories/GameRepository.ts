@@ -1,6 +1,7 @@
 import { eq, desc, sql } from 'drizzle-orm';
 import { db } from '../db/client';
 import { games, puzzlePieces, difficultyLevels, puzzleImages, NewGame, Game, PuzzlePiece, PuzzleImage, DifficultyLevel } from '../db/schema';
+import { PuzzlePieceRepository } from './PuzzlePieceRepository';
 
 export type GameWithRelations = Game & {
   image: PuzzleImage;
@@ -17,12 +18,27 @@ export const GameRepository = {
     db.update(games).set(data).where(eq(games.id, id)).run();
   },
 
+  /** Kawałki z powrotem do tacki, czas 0, status ponownie w toku (po limicie lub reset z gry). */
+  restartSession(gameId: number): void {
+    PuzzlePieceRepository.resetPositions(gameId);
+    db.update(games)
+      .set({ elapsedTimeSeconds: 0, status: 'in_progress' })
+      .where(eq(games.id, gameId))
+      .run();
+  },
+
   async getById(id: number): Promise<GameWithRelations | undefined> {
     const result = await db.query.games.findFirst({
       where: eq(games.id, id),
       with: { image: true, difficulty: true, pieces: true },
     });
-    return result as GameWithRelations | undefined;
+    if (!result) return undefined;
+
+    /** Pełny wiersz z `games` — relacyjne findFirst potrafi nie zwracać części pól (np. time_limit_seconds). */
+    const baseRow = db.select().from(games).where(eq(games.id, id)).get();
+    if (!baseRow) return undefined;
+
+    return { ...result, ...baseRow } as GameWithRelations;
   },
 
   async getInProgress(): Promise<GameWithRelations | undefined> {

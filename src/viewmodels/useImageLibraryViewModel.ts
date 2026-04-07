@@ -18,5 +18,5 @@ export function useImageLibraryViewModel() {
     refresh();
   }, [refresh]);
 
-  return { images, deleteImage };
+  return { images, deleteImage, refresh };
 }

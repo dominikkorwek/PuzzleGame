@@ -51,6 +51,11 @@ export const GalleryCard: React.FC<GalleryCardProps> = ({ game, onPress }) => {
             <Badge text="W TRAKCIE" />
           </View>
         )}
+        {game.status === 'time_expired' && (
+          <View style={styles.badgePosition}>
+            <Badge text="KONIEC CZASU" color="#ea580c" textColor="#fff" />
+          </View>
+        )}
       </View>
 
       <View style={styles.content}>

@@ -1,6 +1,10 @@
 import React, { memo, useEffect, useMemo, useRef } from 'react';
 import { Animated, Image, PanResponder, StyleSheet, View } from 'react-native';
 
+/** Siatka tacki — ta sama szerokość/margines co placeholder „pustej” tacki w PieceTray */
+export const TRAY_PIECE_WIDTH_PCT = '23%';
+export const TRAY_PIECE_MARGIN_PCT = '1%';
+
 const LONG_PRESS_MS = 380;
 const MOVE_CANCEL_PX = 12;
 const TAP_TIME_MS = 420;
@@ -46,11 +50,15 @@ const PieceItemInner: React.FC<PieceItemProps> = ({
   onPressRef.current = onPress;
 
   useEffect(() => {
+    if (variant === 'board') {
+      scale.setValue(1);
+      return;
+    }
     Animated.spring(scale, {
       toValue: isSelected ? 1.05 : 1,
       useNativeDriver: true,
     }).start();
-  }, [isSelected, scale]);
+  }, [isSelected, scale, variant]);
 
   const clearLongPressTimer = () => {
     if (longPressTimer.current) {
@@ -149,7 +157,11 @@ const PieceItemInner: React.FC<PieceItemProps> = ({
           isDragSource && styles.draggingSource,
         ]}
       >
-        <Image source={{ uri: piece.imageUri }} style={styles.image} />
+        <Image
+          source={{ uri: piece.imageUri }}
+          style={styles.image}
+          resizeMode="contain"
+        />
       </View>
     </Animated.View>
   );
@@ -159,8 +171,8 @@ export const PieceItem = memo(PieceItemInner);
 
 const styles = StyleSheet.create({
   wrapperTray: {
-    width: '23%',
-    margin: '1%',
+    width: TRAY_PIECE_WIDTH_PCT,
+    margin: TRAY_PIECE_MARGIN_PCT,
   },
   wrapperBoard: {
     flex: 1,

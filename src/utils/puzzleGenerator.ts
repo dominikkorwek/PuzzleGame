@@ -11,7 +11,6 @@ export interface GeneratedPiece {
 
 const MAX_SOURCE_EDGE = 2048;
 
-/** Szerokość kwadratu planszy przed krojeniem; dla 5×5 i 6×6 mniejsza, żeby ograniczyć RAM. */
 function boardPixelsForGrid(gridSize: number): number {
   return gridSize >= 5 ? 720 : 900;
 }
@@ -33,22 +32,34 @@ export async function generatePuzzlePieces(
   const isWorkTemp = workUri !== imageUri;
 
   try {
-    const { width, height } = await getImageDimensions(workUri);
-    const size = Math.min(width, height);
-    const offsetX = Math.floor((width - size) / 2);
-    const offsetY = Math.floor((height - size) / 2);
-
     const boardPx = boardPixelsForGrid(gridSize);
+    const { width, height } = await getImageDimensions(workUri);
+    if (width <= 0 || height <= 0) {
+      throw new Error('Nieprawidłowe wymiary obrazu');
+    }
 
-    const croppedImage = await ImageManipulator.manipulateAsync(
+    const scaledBoard = await ImageManipulator.manipulateAsync(
       workUri,
-      [
-        { crop: { originX: offsetX, originY: offsetY, width: size, height: size } },
-        { resize: { width: boardPx, height: boardPx } },
-      ],
+      [{ resize: { width: boardPx, height: boardPx } }],
       { format: ImageManipulator.SaveFormat.JPEG, compress: 0.88 }
     );
-    const croppedPath = croppedImage.uri;
+
+    if (isWorkTemp) {
+      deleteFileIfExists(workUri);
+    }
+
+    let sliceBoardUri = scaledBoard.uri;
+    let boardLen = scaledBoard.width;
+    if (scaledBoard.width !== scaledBoard.height) {
+      const fix = await ImageManipulator.manipulateAsync(
+        sliceBoardUri,
+        [{ resize: { width: boardPx, height: boardPx } }],
+        { format: ImageManipulator.SaveFormat.JPEG, compress: 0.88 }
+      );
+      deleteFileIfExists(sliceBoardUri);
+      sliceBoardUri = fix.uri;
+      boardLen = fix.width;
+    }
 
     const pieces: GeneratedPiece[] = [];
     let pieceId = 0;
@@ -61,15 +72,15 @@ export async function generatePuzzlePieces(
     try {
       for (let row = 0; row < n; row++) {
         for (let col = 0; col < n; col++) {
-          const ox = Math.floor((col * boardPx) / n);
-          const oy = Math.floor((row * boardPx) / n);
-          const endX = Math.floor(((col + 1) * boardPx) / n);
-          const endY = Math.floor(((row + 1) * boardPx) / n);
+          const ox = Math.floor((col * boardLen) / n);
+          const oy = Math.floor((row * boardLen) / n);
+          const endX = Math.floor(((col + 1) * boardLen) / n);
+          const endY = Math.floor(((row + 1) * boardLen) / n);
           const cw = endX - ox;
           const ch = endY - oy;
 
           const pieceImage = await ImageManipulator.manipulateAsync(
-            croppedPath,
+            sliceBoardUri,
             [
               {
                 crop: {
@@ -85,6 +96,9 @@ export async function generatePuzzlePieces(
 
           const destFile = new File(piecesDir, `piece_${timestamp}_${pieceId}.jpg`);
           const sourceTmp = new File(pieceImage.uri);
+          if (destFile.exists) {
+            destFile.delete();
+          }
           sourceTmp.copy(destFile);
           deleteFileIfExists(pieceImage.uri);
 
@@ -101,7 +115,7 @@ export async function generatePuzzlePieces(
 
       return shuffleArray(pieces);
     } finally {
-      deleteFileIfExists(croppedPath);
+      deleteFileIfExists(sliceBoardUri);
     }
   } finally {
     if (isWorkTemp) {

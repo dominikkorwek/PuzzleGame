@@ -7,6 +7,7 @@ import GalleryScreen from '../views/screens/GalleryScreen';
 import StatisticsScreen from '../views/screens/StatisticsScreen';
 import TutorialScreen from '../views/screens/TutorialScreen';
 import ImageLibraryScreen from '../views/screens/ImageLibraryScreen';
+import ImageCropScreen from '../views/screens/ImageCropScreen';
 
 export type RootStackParamList = {
   Home: undefined;
@@ -16,6 +17,7 @@ export type RootStackParamList = {
   Statistics: undefined;
   Tutorial: undefined;
   ImageLibrary: undefined;
+  ImageCrop: { imageUri: string };
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();

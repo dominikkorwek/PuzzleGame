@@ -46,6 +46,11 @@ export default function GameScreen() {
   const boardGridRef = useRef<View | null>(null);
   const trayRef = useRef<View | null>(null);
   const [lightDrag, setLightDrag] = useState<LightDrag | null>(null);
+  /** Nowy klucz przy każdym starcie dragu — wymusza świeży Image / brak „przyklejonego” poprzedniego ducha. */
+  const [ghostSessionKey, setGhostSessionKey] = useState(0);
+  const [dragHoverCell, setDragHoverCell] = useState<number | null>(null);
+  /** Ostatnia komórka planszy pod palcem (move); release często ma złe pageX/Y — fallback przy dropie. */
+  const lastBoardHoverCellRef = useRef<number | null>(null);
   const draggingRef = useRef<DragSession | null>(null);
   const mountedRef = useRef(true);
   const vmRef = useRef(vm);
@@ -73,17 +78,34 @@ export default function GameScreen() {
 
   const handlePieceDragStart = useCallback((pieceId: number, pageX: number, pageY: number) => {
     const v = vmRef.current;
+    if (v.isPaused || v.timeExpired) return;
     const p = v.pieces.find((x) => x.id === pieceId);
     if (!p) return;
     draggingRef.current = { pieceId, imageUri: p.imageUri, pageX, pageY };
     if (!mountedRef.current) return;
+    lastBoardHoverCellRef.current = null;
+    setGhostSessionKey((k) => k + 1);
     setLightDrag({ pieceId, imageUri: p.imageUri });
+    setDragHoverCell(null);
   }, []);
 
   const handlePieceDragMove = useCallback((pageX: number, pageY: number) => {
     const cur = draggingRef.current;
     if (!cur) return;
     draggingRef.current = { ...cur, pageX, pageY };
+
+    const board = boardRectRef.current;
+    const gs = gridSizeRef.current;
+    let hover: number | null = null;
+    if (board && gs > 0 && pagePointInRect(pageX, pageY, board)) {
+      hover = boardCellAtPagePoint(pageX, pageY, board, gs);
+    }
+    if (hover !== null) {
+      lastBoardHoverCellRef.current = hover;
+    } else if (board && gs > 0 && !pagePointInRect(pageX, pageY, board)) {
+      lastBoardHoverCellRef.current = null;
+    }
+    if (mountedRef.current) setDragHoverCell(hover);
   }, []);
 
   /** Kawałek z planszy → zdejmij do tacki; kawałek z tacki (samo zaznaczenie) → zniesiew zaznaczenie. */
@@ -116,11 +138,82 @@ export default function GameScreen() {
 
   const handlePieceDragEnd = useCallback((pageX: number, pageY: number) => {
     const d = draggingRef.current;
-    draggingRef.current = null;
-    if (mountedRef.current) setLightDrag(null);
-    if (!d) return;
+
+    const clearDragUi = () => {
+      if (!mountedRef.current) return;
+      lastBoardHoverCellRef.current = null;
+      setLightDrag(null);
+      setDragHoverCell(null);
+    };
+
+    /** Ref ducha do commitu stanu; po dwóch rAF czyścimy lightDrag — po malowaniu klatki z już postawionym kawałkiem (mniej „migania” komórki). */
+    const finishDragCommit = () => {
+      draggingRef.current = null;
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          clearDragUi();
+        });
+      });
+    };
+
+    if (!d) {
+      draggingRef.current = null;
+      clearDragUi();
+      return;
+    }
 
     const gs = gridSizeRef.current;
+    const v = vmRef.current;
+
+    const refreshRectsFromDom = () => {
+      boardGridRef.current?.measureInWindow((x, y, w, h) => {
+        if (!mountedRef.current) return;
+        const r = { x, y, width: w, height: h };
+        boardRectRef.current = r;
+        setBoardRect(r);
+      });
+      trayRef.current?.measureInWindow((x, y, w, h) => {
+        if (!mountedRef.current) return;
+        trayRectRef.current = { x, y, width: w, height: h };
+      });
+    };
+
+    const lastHover = lastBoardHoverCellRef.current;
+    const resolveDropCell = (board: BoardRect | null, tray: BoardRect | null): number | null => {
+      if (tray !== null && pagePointInRect(pageX, pageY, tray)) {
+        return null;
+      }
+      let cell =
+        board !== null && gs > 0 && pagePointInRect(pageX, pageY, board)
+          ? boardCellAtPagePoint(pageX, pageY, board, gs)
+          : null;
+      if (cell === null && lastHover !== null) {
+        cell = lastHover;
+      }
+      return cell;
+    };
+
+    const trayCached = trayRectRef.current;
+    if (trayCached && pagePointInRect(pageX, pageY, trayCached)) {
+      v.returnPieceToTray(d.pieceId);
+      finishDragCommit();
+      refreshRectsFromDom();
+      return;
+    }
+
+    /** Tacka sprawdzona wyżej; tu plansza + fallback z ostatniego hover (release ma często złe współrzędne). */
+    const boardCached = boardRectRef.current;
+    let syncCell: number | null = null;
+    if (boardCached !== null && gs > 0) {
+      syncCell = resolveDropCell(boardCached, null);
+    }
+    if (syncCell !== null) {
+      v.placePieceById(d.pieceId, syncCell);
+      finishDragCommit();
+      refreshRectsFromDom();
+      return;
+    }
+
     const finishDrop = (tray: BoardRect | null, board: BoardRect | null) => {
       if (tray) trayRectRef.current = tray;
       if (board) {
@@ -128,18 +221,17 @@ export default function GameScreen() {
         if (mountedRef.current) setBoardRect(board);
       }
 
-      const v = vmRef.current;
-      if (board) {
-        const cell = boardCellAtPagePoint(pageX, pageY, board, gs);
-        if (cell !== null) {
-          v.placePieceById(d.pieceId, cell);
-          return;
-        }
-      }
-
       if (tray !== null && pagePointInRect(pageX, pageY, tray)) {
         v.returnPieceToTray(d.pieceId);
+        finishDragCommit();
+        return;
       }
+
+      const cell = resolveDropCell(board, tray);
+      if (cell !== null) {
+        v.placePieceById(d.pieceId, cell);
+      }
+      finishDragCommit();
     };
 
     const boardNode = boardGridRef.current;
@@ -256,6 +348,7 @@ export default function GameScreen() {
             pieces={vm.pieces}
             selectedPieceId={vm.selectedPieceId}
             draggingPieceId={lightDrag?.pieceId ?? null}
+            dropHoverPosition={dragHoverCell}
             onCellTap={vm.tapBoardCell}
             onPieceDragStart={handlePieceDragStart}
             onPieceDragMove={handlePieceDragMove}
@@ -282,6 +375,7 @@ export default function GameScreen() {
 
       <PauseModal
         visible={vm.showPauseModal}
+        timeExpired={vm.timeExpired}
         onResume={vm.resumeGame}
         onReset={vm.resetGame}
         onExit={() => {
@@ -311,6 +405,7 @@ export default function GameScreen() {
         active={lightDrag !== null}
         getDragging={getDragging}
         ghostSize={ghostSize}
+        ghostSessionKey={ghostSessionKey}
       />
     </GradientBackground>
   );
