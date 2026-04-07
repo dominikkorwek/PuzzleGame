@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { View, Text, StyleSheet, FlatList, Image, TouchableOpacity, Pressable } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { RootStackParamList } from '../../navigation/AppNavigator';
@@ -14,7 +14,13 @@ type Nav = NativeStackNavigationProp<RootStackParamList, 'ImageLibrary'>;
 
 export default function ImageLibraryScreen() {
   const navigation = useNavigation<Nav>();
-  const { images, deleteImage } = useImageLibraryViewModel();
+  const { images, deleteImage, refresh } = useImageLibraryViewModel();
+
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+    }, [refresh])
+  );
 
   const handleSelect = (item: ImageLibraryEntry) => {
     navigation.navigate('GameSettings', { selectedImageUri: item.imageUri });

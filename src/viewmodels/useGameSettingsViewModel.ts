@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import Toast from 'react-native-toast-message';
 import { PuzzleImageRepository } from '../repositories/PuzzleImageRepository';
@@ -7,7 +7,8 @@ import { PuzzlePieceRepository } from '../repositories/PuzzlePieceRepository';
 import { DifficultyLevelRepository } from '../repositories/DifficultyLevelRepository';
 import { ImageLibraryRepository } from '../repositories/ImageLibraryRepository';
 import { generatePuzzlePieces } from '../utils/puzzleGenerator';
-import { persistPuzzleSourceImage } from '../utils/persistPuzzleSourceImage';
+import { copyNormalizedSourceForGame } from '../utils/persistPuzzleSourceImage';
+import { normalizePuzzleSourceImage } from '../utils/normalizePuzzleSourceImage';
 
 export function useGameSettingsViewModel() {
   const [imageUri, setImageUri] = useState<string>('');
@@ -15,17 +16,30 @@ export function useGameSettingsViewModel() {
   const [timeLimit, setTimeLimit] = useState('');
   const [puzzleName, setPuzzleName] = useState('');
   const [isCreating, setIsCreating] = useState(false);
+  const [isPreparingImage, setIsPreparingImage] = useState(false);
+
+  const prepareImageFromRawUri = useCallback(async (rawUri: string) => {
+    setIsPreparingImage(true);
+    try {
+      const normalized = await normalizePuzzleSourceImage(rawUri);
+      setImageUri(normalized);
+    } catch (e) {
+      console.error('normalizePuzzleSourceImage', e);
+      Toast.show({ type: 'error', text1: 'Nie udało się przygotować zdjęcia' });
+    } finally {
+      setIsPreparingImage(false);
+    }
+  }, []);
 
   const pickImage = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.8,
+      allowsEditing: false,
+      quality: 1,
     });
 
     if (!result.canceled && result.assets[0]) {
-      setImageUri(result.assets[0].uri);
+      await prepareImageFromRawUri(result.assets[0].uri);
     }
   };
 
@@ -39,7 +53,7 @@ export function useGameSettingsViewModel() {
     let puzzleImageId: number | null = null;
     let gameId: number | null = null;
     try {
-      const storedUri = await persistPuzzleSourceImage(imageUri);
+      const storedUri = await copyNormalizedSourceForGame(imageUri);
 
       const difficulty = DifficultyLevelRepository.getByGridSize(gridSize);
       if (!difficulty) {
@@ -107,7 +121,9 @@ export function useGameSettingsViewModel() {
     puzzleName,
     setPuzzleName,
     pickImage,
+    prepareImageFromRawUri,
     startGame,
     isCreating,
+    isPreparingImage,
   };
 }

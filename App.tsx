@@ -6,7 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Audio, InterruptionModeAndroid, InterruptionModeIOS } from 'expo-av';
 import Toast from 'react-native-toast-message';
 import AppNavigator from './src/navigation/AppNavigator';
-import { initializeDatabase } from './src/db/client';
+import { initializeDatabase, syncBundledPreparedPhotos } from './src/db/client';
 import { GradientBackground } from './src/views/components/GradientBackground';
 import { LoadingSpinner } from './src/views/components/LoadingSpinner';
 
@@ -14,13 +14,24 @@ export default function App() {
   const [dbReady, setDbReady] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     initializeDatabase()
-      .then(() => setDbReady(true))
+      .then(() => {
+        if (!cancelled) setDbReady(true);
+      })
       .catch((e) => {
         console.error('DB init failed:', e);
-        setDbReady(true);
+        if (!cancelled) setDbReady(true);
       });
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
+  useEffect(() => {
+    if (!dbReady) return;
+    syncBundledPreparedPhotos().catch((e) => console.error('syncBundledPreparedPhotos:', e));
+  }, [dbReady]);
 
   useEffect(() => {
     let active = true;

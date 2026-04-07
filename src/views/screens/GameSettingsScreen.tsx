@@ -18,14 +18,22 @@ export default function GameSettingsScreen() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<RouteProp<RootStackParamList, 'GameSettings'>>();
   const vm = useGameSettingsViewModel();
+  const { prepareImageFromRawUri } = vm;
 
   useEffect(() => {
     const uri = route.params?.selectedImageUri;
-    if (uri) {
-      vm.setImageUri(uri);
-      navigation.setParams({ selectedImageUri: undefined });
-    }
-  }, [route.params?.selectedImageUri]);
+    if (!uri) return;
+    let cancelled = false;
+    (async () => {
+      await prepareImageFromRawUri(uri);
+      if (!cancelled) {
+        navigation.setParams({ selectedImageUri: undefined });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [route.params?.selectedImageUri, navigation, prepareImageFromRawUri]);
 
   const handleStart = async () => {
     const gameId = await vm.startGame();
@@ -38,6 +46,14 @@ export default function GameSettingsScreen() {
     return (
       <GradientBackground>
         <LoadingSpinner text="Generowanie puzzli..." />
+      </GradientBackground>
+    );
+  }
+
+  if (vm.isPreparingImage) {
+    return (
+      <GradientBackground>
+        <LoadingSpinner text="Przygotowywanie zdjęcia..." />
       </GradientBackground>
     );
   }
@@ -57,7 +73,11 @@ export default function GameSettingsScreen() {
             <Text style={styles.cardTitle}>Wybierz zdjęcie</Text>
             <View style={styles.imageSection}>
               {vm.imageUri ? (
-                <Image source={{ uri: vm.imageUri }} style={styles.preview} />
+                <Image
+                  source={{ uri: vm.imageUri }}
+                  style={styles.preview}
+                  resizeMode="contain"
+                />
               ) : (
                 <View style={styles.placeholder}>
                   <MaterialCommunityIcons name="upload" size={48} color="#6b7280" />

@@ -157,7 +157,11 @@ const PieceItemInner: React.FC<PieceItemProps> = ({
           isDragSource && styles.draggingSource,
         ]}
       >
-        <Image source={{ uri: piece.imageUri }} style={styles.image} />
+        <Image
+          source={{ uri: piece.imageUri }}
+          style={styles.image}
+          resizeMode="contain"
+        />
       </View>
     </Animated.View>
   );
