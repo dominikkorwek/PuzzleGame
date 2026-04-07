@@ -1,5 +1,6 @@
 import React from 'react';
 import { Modal, StyleSheet, Text, View } from 'react-native';
+import { AppToast } from './AppToast';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { AppButton } from './AppButton';
 
@@ -53,6 +54,7 @@ export const PauseModal: React.FC<PauseModalProps> = ({
           </View>
         </View>
       </View>
+      <AppToast />
     </Modal>
   );
 };

@@ -60,7 +60,7 @@ export default function GameSettingsScreen() {
 
   return (
     <GradientBackground>
-      <ScrollView nestedScrollEnabled contentContainerStyle={styles.container}>
+        <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" contentContainerStyle={styles.container}>
         <View style={styles.content}>
           <View style={styles.headerRow}>
             <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>

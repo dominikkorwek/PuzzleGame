@@ -111,13 +111,17 @@ export function useGameSettingsViewModel() {
     }
   };
 
+  const handleSetTimeLimit = useCallback((text: string) => {
+    setTimeLimit(text.replace(/[^0-9]/g, ''));
+  }, []);
+
   return {
     imageUri,
     setImageUri,
     gridSize,
     setGridSize,
     timeLimit,
-    setTimeLimit,
+    setTimeLimit: handleSetTimeLimit,
     puzzleName,
     setPuzzleName,
     pickImage,

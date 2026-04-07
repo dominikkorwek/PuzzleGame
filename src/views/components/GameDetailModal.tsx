@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Image,
+  KeyboardAvoidingView,
   Modal,
   Pressable,
   ScrollView,
@@ -10,12 +11,12 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import Toast from 'react-native-toast-message';
+import { AppToast } from './AppToast';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import { AppButton } from './AppButton';
 import { Badge } from './Badge';
 import { GridOverlay } from './GridOverlay';
-import { formatDate, formatTime, formatTimeClock } from '../../utils/formatters';
+import { formatDate, formatTime, formatTimeMinutes } from '../../utils/formatters';
 
 type GameWithRelations = {
   id: number;
@@ -104,7 +105,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
   return (
     <Modal visible={visible} transparent animationType="fade">
-      <View style={styles.overlay}>
+      <KeyboardAvoidingView
+        style={styles.overlay}
+        behavior="padding"
+      >
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={styles.card}>
           {!isEditing && (
@@ -172,7 +176,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
                   {game.timeLimitSeconds != null && (
                     <MetaItem
                       label="Limit czasu"
-                      value={formatTimeClock(game.timeLimitSeconds)}
+                      value={formatTimeMinutes(game.timeLimitSeconds)}
                     />
                   )}
                 </>
@@ -218,8 +222,8 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
             </View>
           </ScrollView>
         </View>
-        <Toast />
-      </View>
+      </KeyboardAvoidingView>
+      <AppToast />
     </Modal>
   );
 };

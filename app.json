@@ -34,7 +34,8 @@
     "plugins": [
       "expo-sqlite",
       "expo-image-picker",
-      "expo-video"
+      "expo-video",
+      "expo-audio"
     ]
   }
 }

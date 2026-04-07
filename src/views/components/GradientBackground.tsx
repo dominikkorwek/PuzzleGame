@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet, ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 interface GradientBackgroundProps {
@@ -14,7 +14,12 @@ export const GradientBackground: React.FC<GradientBackgroundProps> = ({ children
     end={{ x: 1, y: 1 }}
     style={[styles.container, style]}
   >
-    {children}
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior="padding"
+    >
+      {children}
+    </KeyboardAvoidingView>
   </LinearGradient>
 );
 

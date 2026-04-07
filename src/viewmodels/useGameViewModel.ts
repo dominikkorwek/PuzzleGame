@@ -23,7 +23,6 @@ interface GameState {
   showPauseModal: boolean;
   showCompleteModal: boolean;
   isLoading: boolean;
-  /** Limit czasu wyczerpany — brak wznowienia, tylko reset lub wyjście */
   timeExpired: boolean;
 }
 
@@ -39,6 +38,8 @@ export function useGameViewModel(gameId: number) {
     isLoading: true,
     timeExpired: false,
   });
+
+  const screenFocusedRef = useRef(true);
 
   const gameIdRef = useRef(gameId);
   gameIdRef.current = gameId;
@@ -94,6 +95,8 @@ export function useGameViewModel(gameId: number) {
     let lastTickAt = Date.now();
 
     const interval = setInterval(() => {
+      if (!screenFocusedRef.current) return;
+
       const now = Date.now();
       const rawDelta = Math.round((now - lastTickAt) / 1000);
       const deltaSec = Math.max(1, rawDelta);
@@ -310,6 +313,14 @@ export function useGameViewModel(gameId: number) {
     });
   };
 
+  const setScreenFocused = useCallback((focused: boolean) => {
+    screenFocusedRef.current = focused;
+  }, []);
+
+  const dismissPause = () => {
+    setState((prev) => ({ ...prev, showPauseModal: false }));
+  };
+
   const dismissComplete = () => {
     setState((prev) => ({ ...prev, showCompleteModal: false }));
   };
@@ -333,6 +344,8 @@ export function useGameViewModel(gameId: number) {
     pause,
     resumeGame,
     resetGame,
+    setScreenFocused,
+    dismissPause,
     dismissComplete,
   };
 }

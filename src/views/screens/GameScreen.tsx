@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { useNavigation, useRoute, useFocusEffect, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { RootStackParamList } from '../../navigation/AppNavigator';
@@ -39,6 +39,13 @@ export default function GameScreen() {
   const { gameId } = route.params;
 
   const vm = useGameViewModel(gameId);
+
+  useFocusEffect(
+    useCallback(() => {
+      vm.setScreenFocused(true);
+      return () => vm.setScreenFocused(false);
+    }, [vm.setScreenFocused])
+  );
 
   const [boardRect, setBoardRect] = useState<BoardRect | null>(null);
   const boardRectRef = useRef<BoardRect | null>(null);
@@ -379,6 +386,7 @@ export default function GameScreen() {
         onResume={vm.resumeGame}
         onReset={vm.resetGame}
         onExit={() => {
+          vm.dismissPause();
           navigation.navigate('Home');
         }}
       />

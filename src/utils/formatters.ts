@@ -19,11 +19,19 @@ export function formatTimeClock(seconds: number): string {
 export function formatDate(timestamp: number): string {
   return new Date(timestamp).toLocaleString('pl-PL', {
     day: 'numeric',
-    month: 'long',
+    month: 'short',
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
   });
+}
+
+export function formatTimeMinutes(seconds: number): string {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+
+  if (h > 0) return `${h}h ${m}m`;
+  return `${m}m`;
 }
 
 export function formatDifficulty(gridSize: number): string {
