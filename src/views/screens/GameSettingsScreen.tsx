@@ -85,6 +85,13 @@ export default function GameSettingsScreen() {
                 </View>
               )}
               <AppButton
+                title="Zrób zdjęcie"
+                onPress={vm.takePhoto}
+                variant="outline"
+                size="sm"
+                icon={<Ionicons name="camera" size={16} color="#fff" />}
+              />
+              <AppButton
                 title="Wybierz z biblioteki"
                 onPress={() => navigation.navigate('ImageLibrary')}
                 variant="outline"
