@@ -7,7 +7,7 @@ import { checkIfComplete } from '../utils/puzzleGenerator';
 
 const ELAPSED_DB_EVERY_SEC = 5;
 
-function effectiveTimeLimitSeconds(raw: number | null | undefined): number | null {
+export function effectiveTimeLimitSeconds(raw: number | null | undefined): number | null {
   if (raw == null) return null;
   const n = Number(raw);
   if (!Number.isFinite(n) || n <= 0) return null;

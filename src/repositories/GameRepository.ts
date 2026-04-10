@@ -1,6 +1,6 @@
 import { eq, desc, sql } from 'drizzle-orm';
 import { File } from 'expo-file-system';
-import { db } from '../db/client';
+import { db } from '../db/connection';
 import { games, puzzlePieces, difficultyLevels, puzzleImages, NewGame, Game, PuzzlePiece, PuzzleImage, DifficultyLevel } from '../db/schema';
 import { PuzzlePieceRepository } from './PuzzlePieceRepository';
 

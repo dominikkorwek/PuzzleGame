@@ -1,6 +1,6 @@
 import { eq, desc, sql } from 'drizzle-orm';
 import { File } from 'expo-file-system';
-import { db } from '../db/client';
+import { db } from '../db/connection';
 import { imageLibrary, ImageLibraryEntry, puzzleImages, games } from '../db/schema';
 import { GameRepository } from './GameRepository';
 

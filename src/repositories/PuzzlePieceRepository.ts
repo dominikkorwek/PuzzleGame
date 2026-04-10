@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { db } from '../db/client';
+import { db } from '../db/connection';
 import { puzzlePieces, NewPuzzlePiece, PuzzlePiece } from '../db/schema';
 
 export const PuzzlePieceRepository = {

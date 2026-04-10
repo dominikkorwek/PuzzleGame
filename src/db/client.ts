@@ -1,13 +1,12 @@
-import { drizzle } from 'drizzle-orm/expo-sqlite';
-import { openDatabaseSync } from 'expo-sqlite';
 import { migrate } from 'drizzle-orm/expo-sqlite/migrator';
-import { count, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { Asset } from 'expo-asset';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as ImageManipulator from 'expo-image-manipulator';
-import * as schema from './schema';
-import { difficultyLevels, imageLibrary, puzzleImages } from './schema';
+import { imageLibrary } from './schema';
+import { db } from './connection';
 import migrations from './migrations/migrations';
+import { seed } from './seed';
 
 const preparedPhotosCtx = require.context(
   '../../assets/prepared_photos',
@@ -15,28 +14,9 @@ const preparedPhotosCtx = require.context(
   /\.(png|jpe?g)$/i,
 );
 
-const expoDb = openDatabaseSync('puzzle_game.db');
-expoDb.execSync('PRAGMA journal_mode = WAL;');
-expoDb.execSync('PRAGMA foreign_keys = ON;');
-
-export const db = drizzle(expoDb, { schema });
-
 export async function initializeDatabase() {
   await migrate(db, migrations);
-  seedDifficultyLevels();
-  mergePuzzleImagesIntoImageLibrary();
-}
-
-function seedDifficultyLevels() {
-  const existing = db.select({ value: count() }).from(difficultyLevels).get();
-  if (existing && existing.value > 0) return;
-
-  db.insert(difficultyLevels).values([
-    { gridSize: 3, label: '3x3 (9 kawałków - łatwy)', pieceCount: 9 },
-    { gridSize: 4, label: '4x4 (16 kawałków - średni)', pieceCount: 16 },
-    { gridSize: 5, label: '5x5 (25 kawałków - trudny)', pieceCount: 25 },
-    { gridSize: 6, label: '6x6 (36 kawałków - bardzo trudny)', pieceCount: 36 },
-  ]).run();
+  seed();
 }
 
 function basenameFromFileUri(uri: string): string {
@@ -151,24 +131,4 @@ export async function syncBundledPreparedPhotos(): Promise<void> {
       }
     }
   } catch { /* ignore if dir doesn't exist yet */ }
-}
-
-function mergePuzzleImagesIntoImageLibrary() {
-  const existingImages = db.select().from(puzzleImages).all();
-  for (const img of existingImages) {
-    db.insert(imageLibrary)
-      .values({ imageUri: img.uri, dateAdded: img.createdAt })
-      .onConflictDoNothing()
-      .run();
-
-    if (!img.libraryImageId) {
-      const libRow = db.select().from(imageLibrary)
-        .where(eq(imageLibrary.imageUri, img.uri)).get();
-      if (libRow) {
-        db.update(puzzleImages)
-          .set({ libraryImageId: libRow.id })
-          .where(eq(puzzleImages.id, img.id)).run();
-      }
-    }
-  }
 }

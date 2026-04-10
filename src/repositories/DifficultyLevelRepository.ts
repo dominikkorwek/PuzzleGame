@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { db } from '../db/client';
+import { db } from '../db/connection';
 import { difficultyLevels, DifficultyLevel } from '../db/schema';
 
 export const DifficultyLevelRepository = {
