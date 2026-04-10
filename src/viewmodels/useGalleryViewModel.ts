@@ -1,17 +1,17 @@
 import { useState, useEffect, useCallback } from 'react';
 import Toast from 'react-native-toast-message';
-import { GameRepository, GameWithRelations } from '../repositories/GameRepository';
+import { GameRepository, GameWithRelations, GameLite } from '../repositories/GameRepository';
 
 type SortBy = 'newest' | 'oldest' | 'hardest';
 
 export function useGalleryViewModel() {
-  const [allGames, setAllGames] = useState<GameWithRelations[]>([]);
+  const [allGames, setAllGames] = useState<GameLite[]>([]);
   const [sortBy, setSortBy] = useState<SortBy>('newest');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedGame, setSelectedGame] = useState<GameWithRelations | null>(null);
 
   const loadGames = useCallback(async () => {
-    const games = await GameRepository.getAllGames();
+    const games = await GameRepository.getAllGamesLite();
     setAllGames(games);
   }, []);
 
@@ -45,6 +45,11 @@ export function useGalleryViewModel() {
   const inProgressCount = allGames.filter((g) => g.status === 'in_progress').length;
   const timeExpiredCount = allGames.filter((g) => g.status === 'time_expired').length;
 
+  const selectGame = useCallback(async (game: GameLite) => {
+    const full = await GameRepository.getById(game.id);
+    if (full) setSelectedGame(full);
+  }, []);
+
   const deleteGame = (id: number) => {
     GameRepository.deleteGame(id);
     setSelectedGame(null);
@@ -76,6 +81,7 @@ export function useGalleryViewModel() {
     setSearchQuery,
     selectedGame,
     setSelectedGame,
+    selectGame,
     completedCount,
     inProgressCount,
     timeExpiredCount,

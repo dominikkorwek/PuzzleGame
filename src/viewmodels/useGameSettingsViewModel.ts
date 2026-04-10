@@ -1,5 +1,6 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import * as ImagePicker from 'expo-image-picker';
+import { File } from 'expo-file-system';
 import Toast from 'react-native-toast-message';
 import { PuzzleImageRepository } from '../repositories/PuzzleImageRepository';
 import { GameRepository } from '../repositories/GameRepository';
@@ -18,10 +19,25 @@ export function useGameSettingsViewModel() {
   const [isCreating, setIsCreating] = useState(false);
   const [isPreparingImage, setIsPreparingImage] = useState(false);
 
+  const imageUriRef = useRef(imageUri);
+  imageUriRef.current = imageUri;
+
+  useEffect(() => {
+    return () => {
+      const uri = imageUriRef.current;
+      if (uri) {
+        try { const f = new File(uri); if (f.exists) f.delete(); } catch { /* ignore */ }
+      }
+    };
+  }, []);
+
   const prepareImageFromRawUri = useCallback(async (rawUri: string) => {
     setIsPreparingImage(true);
     try {
       const normalized = await normalizePuzzleSourceImage(rawUri);
+      if (imageUri) {
+        try { const f = new File(imageUri); if (f.exists) f.delete(); } catch { /* ignore */ }
+      }
       setImageUri(normalized);
     } catch (e) {
       console.error('normalizePuzzleSourceImage', e);
@@ -29,7 +45,7 @@ export function useGameSettingsViewModel() {
     } finally {
       setIsPreparingImage(false);
     }
-  }, []);
+  }, [imageUri]);
 
   const pickImage = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -78,23 +94,28 @@ export function useGameSettingsViewModel() {
     setIsCreating(true);
     let puzzleImageId: number | null = null;
     let gameId: number | null = null;
+    let storedUri: string | null = null;
     try {
-      const storedUri = await copyNormalizedSourceForGame(imageUri);
+      storedUri = await copyNormalizedSourceForGame(imageUri);
+      try { const f = new File(imageUri); if (f.exists) f.delete(); } catch { /* ignore */ }
+      setImageUri('');
 
       const difficulty = DifficultyLevelRepository.getByGridSize(gridSize);
       if (!difficulty) {
+        try { const f = new File(storedUri); if (f.exists) f.delete(); } catch { /* ignore */ }
         Toast.show({ type: 'error', text1: 'Nieprawidłowy poziom trudności' });
         return null;
       }
 
+      const libraryImageId = ImageLibraryRepository.insert(storedUri, Date.now());
+
       const puzzleImage = PuzzleImageRepository.create({
+        libraryImageId,
         uri: storedUri,
         name: puzzleName.trim() || null,
         createdAt: Date.now(),
       });
       puzzleImageId = puzzleImage.id;
-
-      ImageLibraryRepository.insert(storedUri, Date.now());
 
       const trimmed = timeLimit.trim();
       const minutes = trimmed === '' ? NaN : parseInt(trimmed, 10);
@@ -129,6 +150,9 @@ export function useGameSettingsViewModel() {
     } catch (error) {
       if (gameId !== null) GameRepository.deleteGame(gameId);
       if (puzzleImageId !== null) PuzzleImageRepository.deleteById(puzzleImageId);
+      if (storedUri) {
+        try { const f = new File(storedUri); if (f.exists) f.delete(); } catch { /* ignore */ }
+      }
       console.error('startGame failed', error);
       Toast.show({ type: 'error', text1: 'Nie udało się utworzyć gry' });
       return null;

@@ -1,4 +1,5 @@
 import { eq, desc, sql } from 'drizzle-orm';
+import { File } from 'expo-file-system';
 import { db } from '../db/client';
 import { games, puzzlePieces, difficultyLevels, puzzleImages, NewGame, Game, PuzzlePiece, PuzzleImage, DifficultyLevel } from '../db/schema';
 import { PuzzlePieceRepository } from './PuzzlePieceRepository';
@@ -7,6 +8,11 @@ export type GameWithRelations = Game & {
   image: PuzzleImage;
   difficulty: DifficultyLevel;
   pieces: PuzzlePiece[];
+};
+
+export type GameLite = Game & {
+  image: PuzzleImage;
+  difficulty: DifficultyLevel;
 };
 
 export const GameRepository = {
@@ -67,9 +73,27 @@ export const GameRepository = {
     return result as GameWithRelations[];
   },
 
+  async getAllGamesLite(): Promise<GameLite[]> {
+    const result = await db.query.games.findMany({
+      with: { image: true, difficulty: true },
+      orderBy: [desc(games.startedAt)],
+    });
+    return result as GameLite[];
+  },
+
   deleteGame(id: number): void {
+    const pieces = db.select().from(puzzlePieces).where(eq(puzzlePieces.gameId, id)).all();
+    for (const p of pieces) {
+      try { const f = new File(p.imageUri); if (f.exists) f.delete(); } catch { /* ignore */ }
+    }
     db.delete(puzzlePieces).where(eq(puzzlePieces.gameId, id)).run();
+
+    const game = db.select().from(games).where(eq(games.id, id)).get();
     db.delete(games).where(eq(games.id, id)).run();
+
+    if (game) {
+      db.delete(puzzleImages).where(eq(puzzleImages.id, game.imageId)).run();
+    }
   },
 
   getCompletedCount(): number {

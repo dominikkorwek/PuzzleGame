@@ -10,6 +10,7 @@ export const difficultyLevels = sqliteTable('difficulty_levels', {
 
 export const puzzleImages = sqliteTable('puzzle_images', {
   id: integer('id').primaryKey({ autoIncrement: true }),
+  libraryImageId: integer('library_image_id').references(() => imageLibrary.id).notNull(),
   uri: text('uri').notNull(),
   name: text('name'),
   createdAt: integer('created_at').notNull(),
@@ -40,6 +41,7 @@ export const puzzlePieces = sqliteTable('puzzle_pieces', {
 export const imageLibrary = sqliteTable('image_library', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   imageUri: text('image_uri').notNull().unique(),
+  thumbnailUri: text('thumbnail_uri'),
   dateAdded: integer('date_added').notNull(),
   isBundled: integer('is_bundled').notNull().default(0),
 });
@@ -48,8 +50,13 @@ export const difficultyLevelsRelations = relations(difficultyLevels, ({ many }) 
   games: many(games),
 }));
 
-export const puzzleImagesRelations = relations(puzzleImages, ({ many }) => ({
+export const puzzleImagesRelations = relations(puzzleImages, ({ one, many }) => ({
+  libraryImage: one(imageLibrary, { fields: [puzzleImages.libraryImageId], references: [imageLibrary.id] }),
   games: many(games),
+}));
+
+export const imageLibraryRelations = relations(imageLibrary, ({ many }) => ({
+  puzzleImages: many(puzzleImages),
 }));
 
 export const gamesRelations = relations(games, ({ one, many }) => ({

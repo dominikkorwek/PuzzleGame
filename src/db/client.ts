@@ -3,6 +3,7 @@ import { openDatabaseSync } from 'expo-sqlite';
 import { count, eq } from 'drizzle-orm';
 import { Asset } from 'expo-asset';
 import { Directory, File, Paths } from 'expo-file-system';
+import * as ImageManipulator from 'expo-image-manipulator';
 import * as schema from './schema';
 import { difficultyLevels, imageLibrary, puzzleImages } from './schema';
 
@@ -29,6 +30,28 @@ function ensureGamesTimeLimitColumn() {
   }
 }
 
+function ensurePuzzleImagesLibraryColumn() {
+  try {
+    expoDb.execSync('ALTER TABLE puzzle_images ADD COLUMN library_image_id INTEGER REFERENCES image_library(id)');
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : String(e);
+    if (!/duplicate column|already exists/i.test(msg)) {
+      console.warn('ensurePuzzleImagesLibraryColumn:', e);
+    }
+  }
+}
+
+function ensureImageLibraryThumbnailColumn() {
+  try {
+    expoDb.execSync('ALTER TABLE image_library ADD COLUMN thumbnail_uri TEXT');
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : String(e);
+    if (!/duplicate column|already exists/i.test(msg)) {
+      console.warn('ensureImageLibraryThumbnailColumn:', e);
+    }
+  }
+}
+
 export async function initializeDatabase() {
   expoDb.execSync(`
     CREATE TABLE IF NOT EXISTS difficulty_levels (
@@ -39,6 +62,7 @@ export async function initializeDatabase() {
     );
     CREATE TABLE IF NOT EXISTS puzzle_images (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
+      library_image_id INTEGER REFERENCES image_library(id),
       uri TEXT NOT NULL,
       name TEXT,
       created_at INTEGER NOT NULL
@@ -66,12 +90,15 @@ export async function initializeDatabase() {
     CREATE TABLE IF NOT EXISTS image_library (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       image_uri TEXT NOT NULL UNIQUE,
+      thumbnail_uri TEXT,
       date_added INTEGER NOT NULL,
       is_bundled INTEGER NOT NULL DEFAULT 0
     );
   `);
 
   ensureGamesTimeLimitColumn();
+  ensurePuzzleImagesLibraryColumn();
+  ensureImageLibraryThumbnailColumn();
 
   seedDifficultyLevels();
   mergePuzzleImagesIntoImageLibrary();
@@ -107,6 +134,8 @@ const DOWNLOAD_TIMEOUT_MS = 120_000;
 export async function syncBundledPreparedPhotos(): Promise<void> {
   const destDir = new Directory(Paths.document, 'prepared_photos');
   destDir.create({ idempotent: true });
+  const thumbDir = new Directory(Paths.document, 'prepared_photos_thumbs');
+  thumbDir.create({ idempotent: true });
 
   const keys = preparedPhotosCtx.keys();
   const allowedNames = new Set(keys.map((k) => k.replace(/^\.\//, '')));
@@ -133,6 +162,27 @@ export async function syncBundledPreparedPhotos(): Promise<void> {
         .values({ imageUri: destFile.uri, dateAdded: 0, isBundled: 1 })
         .onConflictDoNothing()
         .run();
+
+      const existing = db.select().from(imageLibrary)
+        .where(eq(imageLibrary.imageUri, destFile.uri)).get();
+      if (existing && !existing.thumbnailUri) {
+        try {
+          const thumb = await ImageManipulator.manipulateAsync(
+            destFile.uri,
+            [{ resize: { width: 300 } }],
+            { format: ImageManipulator.SaveFormat.JPEG, compress: 0.7 }
+          );
+          const thumbFile = new File(thumbDir, filename);
+          if (thumbFile.exists) thumbFile.delete();
+          new File(thumb.uri).copy(thumbFile);
+          db.update(imageLibrary)
+            .set({ thumbnailUri: thumbFile.uri })
+            .where(eq(imageLibrary.id, existing.id))
+            .run();
+        } catch (thumbErr) {
+          console.warn('thumbnail generation failed:', filename, thumbErr);
+        }
+      }
     } catch (e) {
       console.warn('syncBundledPreparedPhotos:', key, e);
     }
@@ -147,6 +197,9 @@ export async function syncBundledPreparedPhotos(): Promise<void> {
         if (f.exists) f.delete();
       } catch {
         /* ignore */
+      }
+      if (row.thumbnailUri) {
+        try { const f = new File(row.thumbnailUri); if (f.exists) f.delete(); } catch { /* ignore */ }
       }
       db.delete(imageLibrary).where(eq(imageLibrary.id, row.id)).run();
     }
@@ -164,6 +217,17 @@ export async function syncBundledPreparedPhotos(): Promise<void> {
   } catch (e) {
     console.warn('syncBundledPreparedPhotos cleanup:', e);
   }
+
+  try {
+    for (const item of thumbDir.list()) {
+      if (item instanceof File) {
+        const n = basenameFromFileUri(item.uri);
+        if (!allowedNames.has(n)) {
+          item.delete();
+        }
+      }
+    }
+  } catch { /* ignore if dir doesn't exist yet */ }
 }
 
 function mergePuzzleImagesIntoImageLibrary() {
@@ -173,5 +237,15 @@ function mergePuzzleImagesIntoImageLibrary() {
       .values({ imageUri: img.uri, dateAdded: img.createdAt })
       .onConflictDoNothing()
       .run();
+
+    if (!img.libraryImageId) {
+      const libRow = db.select().from(imageLibrary)
+        .where(eq(imageLibrary.imageUri, img.uri)).get();
+      if (libRow) {
+        db.update(puzzleImages)
+          .set({ libraryImageId: libRow.id })
+          .where(eq(puzzleImages.id, img.id)).run();
+      }
+    }
   }
 }

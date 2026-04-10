@@ -101,7 +101,7 @@ export default function GalleryScreen() {
           contentContainerStyle={styles.listContent}
           renderItem={({ item }) => (
             <View style={styles.cardWrapper}>
-              <GalleryCard game={item} onPress={() => vm.setSelectedGame(item)} />
+              <GalleryCard game={item} onPress={() => vm.selectGame(item)} />
             </View>
           )}
           ListEmptyComponent={renderEmpty}

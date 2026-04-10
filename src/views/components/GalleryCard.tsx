@@ -5,31 +5,10 @@ import { GridOverlay } from './GridOverlay';
 import { Badge } from './Badge';
 import { formatDate, formatTime } from '../../utils/formatters';
 
-type GameWithRelations = {
-  id: number;
-  imageId: number;
-  difficultyId: number;
-  name: string | null;
-  timeLimitSeconds: number | null;
-  status: string;
-  startedAt: number;
-  completedAt: number | null;
-  elapsedTimeSeconds: number;
-  image: { id: number; uri: string; name: string | null; createdAt: number };
-  difficulty: { id: number; gridSize: number; label: string; pieceCount: number };
-  pieces: Array<{
-    id: number;
-    currentPosition: number | null;
-    correctPosition: number;
-    gameId: number;
-    gridX: number;
-    gridY: number;
-    imageUri: string;
-  }>;
-};
+import { GameLite } from '../../repositories/GameRepository';
 
 interface GalleryCardProps {
-  game: GameWithRelations;
+  game: GameLite;
   onPress: () => void;
 }
 
