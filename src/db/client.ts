@@ -1,11 +1,13 @@
 import { drizzle } from 'drizzle-orm/expo-sqlite';
 import { openDatabaseSync } from 'expo-sqlite';
+import { migrate } from 'drizzle-orm/expo-sqlite/migrator';
 import { count, eq } from 'drizzle-orm';
 import { Asset } from 'expo-asset';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as schema from './schema';
 import { difficultyLevels, imageLibrary, puzzleImages } from './schema';
+import migrations from './migrations/migrations';
 
 const preparedPhotosCtx = require.context(
   '../../assets/prepared_photos',
@@ -19,87 +21,8 @@ expoDb.execSync('PRAGMA foreign_keys = ON;');
 
 export const db = drizzle(expoDb, { schema });
 
-function ensureGamesTimeLimitColumn() {
-  try {
-    expoDb.execSync('ALTER TABLE games ADD COLUMN time_limit_seconds INTEGER');
-  } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : String(e);
-    if (!/duplicate column|already exists/i.test(msg)) {
-      console.warn('ensureGamesTimeLimitColumn:', e);
-    }
-  }
-}
-
-function ensurePuzzleImagesLibraryColumn() {
-  try {
-    expoDb.execSync('ALTER TABLE puzzle_images ADD COLUMN library_image_id INTEGER REFERENCES image_library(id)');
-  } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : String(e);
-    if (!/duplicate column|already exists/i.test(msg)) {
-      console.warn('ensurePuzzleImagesLibraryColumn:', e);
-    }
-  }
-}
-
-function ensureImageLibraryThumbnailColumn() {
-  try {
-    expoDb.execSync('ALTER TABLE image_library ADD COLUMN thumbnail_uri TEXT');
-  } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : String(e);
-    if (!/duplicate column|already exists/i.test(msg)) {
-      console.warn('ensureImageLibraryThumbnailColumn:', e);
-    }
-  }
-}
-
 export async function initializeDatabase() {
-  expoDb.execSync(`
-    CREATE TABLE IF NOT EXISTS difficulty_levels (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      grid_size INTEGER NOT NULL,
-      label TEXT NOT NULL,
-      piece_count INTEGER NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS puzzle_images (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      library_image_id INTEGER REFERENCES image_library(id),
-      uri TEXT NOT NULL,
-      name TEXT,
-      created_at INTEGER NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS games (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      image_id INTEGER NOT NULL REFERENCES puzzle_images(id),
-      difficulty_id INTEGER NOT NULL REFERENCES difficulty_levels(id),
-      name TEXT,
-      time_limit_seconds INTEGER,
-      status TEXT NOT NULL,
-      started_at INTEGER NOT NULL,
-      completed_at INTEGER,
-      elapsed_time_seconds INTEGER NOT NULL DEFAULT 0
-    );
-    CREATE TABLE IF NOT EXISTS puzzle_pieces (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      game_id INTEGER NOT NULL REFERENCES games(id),
-      correct_position INTEGER NOT NULL,
-      current_position INTEGER,
-      grid_x INTEGER NOT NULL,
-      grid_y INTEGER NOT NULL,
-      image_uri TEXT NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS image_library (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      image_uri TEXT NOT NULL UNIQUE,
-      thumbnail_uri TEXT,
-      date_added INTEGER NOT NULL,
-      is_bundled INTEGER NOT NULL DEFAULT 0
-    );
-  `);
-
-  ensureGamesTimeLimitColumn();
-  ensurePuzzleImagesLibraryColumn();
-  ensureImageLibraryThumbnailColumn();
-
+  await migrate(db, migrations);
   seedDifficultyLevels();
   mergePuzzleImagesIntoImageLibrary();
 }
