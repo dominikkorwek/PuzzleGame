@@ -21,12 +21,15 @@ This opens the Expo CLI in your terminal. Scan the QR code with the Expo Go app 
 
 ### Other run scripts
 
-| Command           | Description                         |
-| ----------------- | ----------------------------------- |
-| `npm start`       | Start Expo dev server               |
-| `npm run android` | Start and open on Android device    |
-| `npm run ios`     | Start and open on iOS simulator     |
-| `npm run web`     | Start and open in a web browser     |
+| Command               | Description                         |
+| --------------------- | ----------------------------------- |
+| `npm start`           | Start Expo dev server               |
+| `npm run start:clear` | Start with cache cleared            |
+| `npm run android`     | Start and open on Android device    |
+| `npm run ios`         | Start and open on iOS simulator     |
+| `npm run web`         | Start and open in a web browser     |
+| `npm test`            | Run Jest tests                      |
+| `npm run db:generate` | Generate Drizzle migrations         |
 
 ## Tech Stack
 
@@ -42,6 +45,9 @@ This opens the Expo CLI in your terminal. Scan the QR code with the Expo Go app 
 | UI gradients      | `expo-linear-gradient`                                      |
 | Icons             | `@expo/vector-icons`                                        |
 | Toasts            | `react-native-toast-message`                                |
+| Audio             | `expo-audio`                                                |
+| Video             | `expo-video`                                                |
+| File system       | `expo-file-system`                                          |
 | Picker/dropdown   | `@react-native-picker/picker`                               |
 
 ## Architecture
@@ -54,12 +60,13 @@ The app follows the **MVVM** (Model-View-ViewModel) pattern:
 
 ## Database
 
-SQLite database with 4 tables and 3 foreign-key relationships:
+SQLite database with 5 tables and 4 foreign-key relationships:
 
 | Table              | Description                                       |
 | ------------------ | ------------------------------------------------- |
 | `difficulty_levels`| Seeded grid sizes (3x3 through 6x6)              |
-| `puzzle_images`    | Saved source images                               |
+| `image_library`   | User and bundled source images with thumbnails    |
+| `puzzle_images`    | Puzzle-specific images linked to `image_library`  |
 | `games`            | Game sessions (in-progress and completed)         |
 | `puzzle_pieces`    | Individual puzzle tiles with position tracking    |
 
@@ -70,11 +77,11 @@ The `difficulty_levels` table is auto-seeded on first launch with 4 rows.
 ```
 src/
 ├── db/                 # Drizzle schema + SQLite client
-├── repositories/       # Data access layer (4 repositories)
-├── viewmodels/         # Business logic hooks (5 ViewModels)
+├── repositories/       # Data access layer (5 repositories)
+├── viewmodels/         # Business logic hooks (6 ViewModels)
 ├── views/
-│   ├── screens/        # 5 screens (Home, Settings, Game, Gallery, Statistics)
-│   └── components/     # 21 reusable UI components
+│   ├── screens/        # 7 screens
+│   └── components/     # 23 reusable UI components
 ├── navigation/         # Stack navigator setup
 └── utils/              # Puzzle generator + formatting helpers
 ```
@@ -88,6 +95,12 @@ src/
 | **Game**         | Core gameplay: board, piece tray, timer, pause, completion        |
 | **Gallery**      | Browse completed and in-progress games, sort, search, delete      |
 | **Statistics**   | Aggregated stats: times, difficulty breakdown, highlight games    |
+| **Tutorial**     | Video tutorial and onboarding                                     |
+| **ImageLibrary** | Browse, add, and manage source images                             |
+
+## Testing
+
+Jest with `better-sqlite3` for integration tests (database, repositories, game lifecycle) and unit tests for pure utility functions. 10 test files in `__tests__/`.
 
 ## Animations
 
@@ -96,7 +109,3 @@ Implemented with `react-native-reanimated`:
 - Piece selection bounce (spring scale)
 - Progress bar smooth transitions
 - Confetti particle system on puzzle completion
-
-## Plan
-
-See [PLAN.md](./PLAN.md) for the full implementation plan including database schema diagrams, phase breakdown, and Figma-to-RN mapping table.
