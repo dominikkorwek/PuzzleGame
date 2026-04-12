@@ -1,0 +1,34 @@
+# Nie buduj z folderu OneDrive — inaczej tar na serwerze EAS często dostaje „Permission denied”
+# (atrybuty plików / „Files On-Demand”). Skopiuj repo np. do C:\dev\PuzzleGame i stąd: npx eas build
+
+# Zależności — EAS i tak robi npm ci na serwerze; lokalne node_modules nie mogą iść w archiwum
+node_modules/
+
+# Testy nie są potrzebne do APK/AAB — mniejsza paczka, mniej plików z dziwnymi uprawnieniami z Windows
+__tests__/
+
+# Git — bardzo puchnie archiwum i nie jest potrzebny do builda
+.git/
+
+# Expo / build lokalny
+.expo/
+dist/
+web-build/
+
+# Wygenerowane natywne (prebuild)
+ios/
+android/
+
+# IDE i narzędzia
+.cursor/
+.vscode/
+.idea/
+
+# Logi i śmieci
+*.log
+.DS_Store
+npm-debug.*
+coverage/
+
+# Metro / cache
+.metro-health-check*
