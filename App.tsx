@@ -16,22 +16,17 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     initializeDatabase()
-      .then(() => {
-        if (!cancelled) setDbReady(true);
-      })
+      .then(() => syncBundledPreparedPhotos())
       .catch((e) => {
-        console.error('DB init failed:', e);
+        console.error('DB init / bundled photos failed:', e);
+      })
+      .finally(() => {
         if (!cancelled) setDbReady(true);
       });
     return () => {
       cancelled = true;
     };
   }, []);
-
-  useEffect(() => {
-    if (!dbReady) return;
-    syncBundledPreparedPhotos().catch((e) => console.error('syncBundledPreparedPhotos:', e));
-  }, [dbReady]);
 
   const player = useAudioPlayer(require('./assets/music.wav'));
 
