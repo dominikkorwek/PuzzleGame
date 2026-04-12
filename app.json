@@ -36,6 +36,12 @@
       "expo-image-picker",
       "expo-video",
       "expo-audio"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "60c9f8d7-97c8-4b20-94e4-abe48275e262"
+      }
+    },
+    "owner": "dodo121"
   }
 }
