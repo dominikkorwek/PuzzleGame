@@ -3,8 +3,8 @@ import { eq } from 'drizzle-orm';
 import { Asset } from 'expo-asset';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as FileSystemLegacy from 'expo-file-system/legacy';
-import * as ImageManipulator from 'expo-image-manipulator';
-import { Platform } from 'react-native';
+import { Image, Platform } from 'react-native';
+import { manipulateToFile } from '../utils/fileUri';
 import { BUNDLED_PREPARED_PHOTO_MODULES } from '../constants/bundledPreparedPhotos';
 import { imageLibrary } from './schema';
 import { db } from './connection';
@@ -14,6 +14,12 @@ import { seed } from './seed';
 export async function initializeDatabase() {
   await migrate(db, migrations);
   seed();
+}
+
+/** Adres HTTP zasobu z serwera Metro (dev); null, gdy zasób jest lokalny (np. release). */
+function resolveRemoteAssetUri(mod: number): string | null {
+  const uri = Image.resolveAssetSource(mod)?.uri;
+  return uri && /^https?:\/\//.test(uri) ? uri : null;
 }
 
 function basenameFromFileUri(uri: string): string {
@@ -54,14 +60,49 @@ function coerceAndroidBundledImageToCacheFile(asset: Asset): void {
   const u = asset.localUri;
   if (!u) return;
   const isDrawableStyleRef = !u.includes('://') && !u.startsWith('/') && !u.startsWith('file:');
-  if (!isDrawableStyleRef) return;
+  // expo-asset może pamiętać `downloaded: true`, choć plik z cache już nie istnieje — sprawdzamy fizycznie
+  let missingOnDisk = false;
+  if (u.startsWith('file:') || u.startsWith('/')) {
+    try {
+      missingOnDisk = !new File(toPlainFilePath(u)).exists;
+    } catch {
+      missingOnDisk = true;
+    }
+  }
+  if (!isDrawableStyleRef && !missingOnDisk) return;
   const mutable = asset as Asset & { downloaded: boolean; localUri: string | null };
   mutable.downloaded = false;
   mutable.localUri = null;
 }
 
+/**
+ * URI z ImageManipulator/expo-asset są zakodowane (np. `%40anonymous%2F...`), a natywne
+ * kopiowanie potrzebuje prawdziwej ścieżki na dysku — dekodujemy część po `file://`.
+ */
+function decodeFully(s: string): string {
+  // URI bywa zakodowane wielokrotnie (np. %2540 = %40 = @), więc dekodujemy, aż przestanie się zmieniać
+  let cur = s;
+  for (let i = 0; i < 3; i++) {
+    let next: string;
+    try {
+      next = decodeURIComponent(cur);
+    } catch {
+      break;
+    }
+    if (next === cur) break;
+    cur = next;
+  }
+  return cur;
+}
+
+function toPlainFilePath(uri: string): string {
+  const n = normalizeLocalFileUri(uri);
+  if (!n.startsWith('file://')) return n;
+  return `file://${decodeFully(n.slice('file://'.length))}`;
+}
+
 async function copyUriToFile(sourceUri: string, destFile: File): Promise<void> {
-  const from = normalizeLocalFileUri(sourceUri);
+  const from = toPlainFilePath(sourceUri);
   const to = normalizeLocalFileUri(destFile.uri);
   await FileSystemLegacy.copyAsync({ from, to });
 }
@@ -87,42 +128,47 @@ export async function syncBundledPreparedPhotos(): Promise<void> {
 
   for (const [filename, mod] of entries) {
     try {
-      const asset = Asset.fromModule(mod);
-      coerceAndroidBundledImageToCacheFile(asset);
-      await Promise.race([
-        asset.downloadAsync(),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('downloadAsync timeout')), DOWNLOAD_TIMEOUT_MS)
-        ),
-      ]);
-      if (!asset.localUri) {
-        console.warn('syncBundledPreparedPhotos: SKIP', filename, 'brak localUri po downloadAsync');
-        continue;
-      }
-
       const destFile = new File(destDir, filename);
-      if (destFile.exists) {
-        destFile.delete();
+      const destUri = normalizeLocalFileUri(destFile.uri);
+      // Zdjęcie już na dysku (z poprzedniego startu) — nie pobieramy go ponownie.
+      const alreadyOnDisk = destFile.exists && (destFile.info().size ?? 0) > 0;
+      if (!alreadyOnDisk) {
+        if (destFile.exists) {
+          destFile.delete();
+        }
+
+        const remoteUri = resolveRemoteAssetUri(mod);
+        if (remoteUri) {
+          // dev (Metro): pobieramy zdjęcie wprost z serwera, omijając cache expo-asset
+          await FileSystemLegacy.downloadAsync(remoteUri, destUri);
+        } else {
+          const asset = Asset.fromModule(mod);
+          coerceAndroidBundledImageToCacheFile(asset);
+          await Promise.race([
+            asset.downloadAsync(),
+            new Promise<never>((_, reject) =>
+              setTimeout(() => reject(new Error('downloadAsync timeout')), DOWNLOAD_TIMEOUT_MS)
+            ),
+          ]);
+          if (!asset.localUri) {
+            console.warn('syncBundledPreparedPhotos: SKIP', filename, 'brak localUri po downloadAsync');
+            continue;
+          }
+          await copyUriToFile(asset.localUri, destFile);
+        }
       }
-      await copyUriToFile(asset.localUri, destFile);
 
       db.insert(imageLibrary)
-        .values({ imageUri: destFile.uri, dateAdded: 0, isBundled: 1 })
+        .values({ imageUri: destUri, dateAdded: 0, isBundled: 1 })
         .onConflictDoNothing()
         .run();
 
       const existing = db.select().from(imageLibrary)
-        .where(eq(imageLibrary.imageUri, destFile.uri)).get();
+        .where(eq(imageLibrary.imageUri, destUri)).get();
       if (existing && !existing.thumbnailUri) {
         try {
-          const thumb = await ImageManipulator.manipulateAsync(
-            normalizeLocalFileUri(destFile.uri),
-            [{ resize: { width: 300 } }],
-            { format: ImageManipulator.SaveFormat.JPEG, compress: 0.7 }
-          );
           const thumbFile = new File(thumbDir, filename);
-          if (thumbFile.exists) thumbFile.delete();
-          await copyUriToFile(thumb.uri, thumbFile);
+          await manipulateToFile(destUri, [{ resize: { width: 300 } }], thumbFile, 0.7);
           db.update(imageLibrary)
             .set({ thumbnailUri: thumbFile.uri })
             .where(eq(imageLibrary.id, existing.id))

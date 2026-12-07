@@ -6,11 +6,32 @@ import { GameRepository } from './GameRepository';
 
 export const ImageLibraryRepository = {
   getAll(): ImageLibraryEntry[] {
-    return db
+    const rows = db
       .select()
       .from(imageLibrary)
       .orderBy(desc(imageLibrary.dateAdded))
       .all();
+    // Usuń wpisy wskazujące na pliki, których już nie ma (np. po nieudanej grze).
+    return rows.filter((row) => {
+      const isLocalFile = row.imageUri.startsWith('file://') || row.imageUri.startsWith('/');
+      if (!isLocalFile) return true;
+      let exists = true;
+      try {
+        exists = new File(row.imageUri).exists;
+      } catch {
+        exists = false;
+      }
+      if (!exists) {
+        const refs = db.select({ value: sql<number>`count(*)` })
+          .from(puzzleImages)
+          .where(eq(puzzleImages.libraryImageId, row.id))
+          .get();
+        if ((refs?.value ?? 0) === 0) {
+          db.delete(imageLibrary).where(eq(imageLibrary.id, row.id)).run();
+        }
+      }
+      return exists;
+    });
   },
 
   getByUri(uri: string): ImageLibraryEntry | undefined {

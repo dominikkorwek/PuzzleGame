@@ -1,6 +1,7 @@
 import { Image } from 'react-native';
-import { File } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import * as ImageManipulator from 'expo-image-manipulator';
+import { manipulateToFile } from './fileUri';
 
 export function getImageDimensions(uri: string): Promise<{ width: number; height: number }> {
   return new Promise((resolve, reject) => {
@@ -29,35 +30,41 @@ function shouldForceDownscaleByFileSize(
 }
 
 /**
- * Zwraca URI do użycia dalej: oryginał albo zmniejszony JPEG w cache (mniejsze zużycie RAM przy krojeniu puzzli).
+ * Zwraca URI do użycia dalej: oryginał (gdy mały) albo zmniejszony JPEG zapisany w `destFile`
+ * (albo w katalogu roboczym, gdy `destFile` nie podano). Wynik nigdy nie leży w cache.
  */
-export async function downscaleImageUriIfLarge(uri: string, maxEdge: number): Promise<string> {
+export async function downscaleImageUriIfLarge(
+  uri: string,
+  maxEdge: number,
+  destFile?: File
+): Promise<string> {
+  const target = destFile ?? new File(workDir(), `scaled_${Date.now()}_${Math.random().toString(36).slice(2)}.jpg`);
+  const resizeTo = async (actions: ImageManipulator.Action[]) => {
+    await manipulateToFile(uri, actions, target, 0.86);
+    return target.uri;
+  };
+
   try {
     const { width, height } = await getImageDimensions(uri);
     const maxD = Math.max(width, height);
 
     if (shouldForceDownscaleByFileSize(uri, maxD, maxEdge)) {
-      const out = await ImageManipulator.manipulateAsync(uri, [{ resize: { width: maxEdge } }], {
-        format: ImageManipulator.SaveFormat.JPEG,
-        compress: 0.86,
-      });
-      return out.uri;
+      return await resizeTo([{ resize: { width: maxEdge } }]);
     }
 
     if (maxD <= maxEdge) return uri;
     const scale = maxEdge / maxD;
     const newW = Math.max(1, Math.round(width * scale));
     const newH = Math.max(1, Math.round(height * scale));
-    const out = await ImageManipulator.manipulateAsync(uri, [{ resize: { width: newW, height: newH } }], {
-      format: ImageManipulator.SaveFormat.JPEG,
-      compress: 0.86,
-    });
-    return out.uri;
+    return await resizeTo([{ resize: { width: newW, height: newH } }]);
   } catch {
-    const out = await ImageManipulator.manipulateAsync(uri, [{ resize: { width: maxEdge } }], {
-      format: ImageManipulator.SaveFormat.JPEG,
-      compress: 0.86,
-    });
-    return out.uri;
+    return await resizeTo([{ resize: { width: maxEdge } }]);
   }
+}
+
+/** Katalog roboczy na pliki tymczasowe (w dokumentach, nie w cache). */
+export function workDir(): Directory {
+  const dir = new Directory(Paths.document, 'image_work');
+  dir.create({ idempotent: true });
+  return dir;
 }

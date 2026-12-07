@@ -35,7 +35,8 @@
       "expo-sqlite",
       "expo-image-picker",
       "expo-video",
-      "expo-audio"
+      "expo-audio",
+      "expo-status-bar"
     ],
     "extra": {
       "eas": {

@@ -95,6 +95,7 @@ export function useGameSettingsViewModel() {
     let puzzleImageId: number | null = null;
     let gameId: number | null = null;
     let storedUri: string | null = null;
+    let libraryImageId: number | null = null;
     try {
       storedUri = await copyNormalizedSourceForGame(imageUri);
       try { const f = new File(imageUri); if (f.exists) f.delete(); } catch { /* ignore */ }
@@ -107,7 +108,7 @@ export function useGameSettingsViewModel() {
         return null;
       }
 
-      const libraryImageId = ImageLibraryRepository.insert(storedUri, Date.now());
+      libraryImageId = ImageLibraryRepository.insert(storedUri, Date.now());
 
       const puzzleImage = PuzzleImageRepository.create({
         libraryImageId,
@@ -150,6 +151,8 @@ export function useGameSettingsViewModel() {
     } catch (error) {
       if (gameId !== null) GameRepository.deleteGame(gameId);
       if (puzzleImageId !== null) PuzzleImageRepository.deleteById(puzzleImageId);
+      // Wpis w bibliotece wskazywałby na plik, który zaraz skasujemy — usuń go razem z plikiem.
+      if (libraryImageId !== null) ImageLibraryRepository.deleteById(libraryImageId);
       if (storedUri) {
         try { const f = new File(storedUri); if (f.exists) f.delete(); } catch { /* ignore */ }
       }

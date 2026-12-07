@@ -15,20 +15,26 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
-    initializeDatabase()
-      .then(() => syncBundledPreparedPhotos())
+    const init = initializeDatabase();
+    init
       .catch((e) => {
-        console.error('DB init / bundled photos failed:', e);
+        console.error('DB init failed:', e);
       })
       .finally(() => {
         if (!cancelled) setDbReady(true);
+      });
+    // Zdjęcia startowe synchronizujemy w tle, po migracji bazy — nie blokują ekranu.
+    init
+      .then(() => syncBundledPreparedPhotos())
+      .catch((e) => {
+        console.error('bundled photos sync failed:', e);
       });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const player = useAudioPlayer(require('./assets/music.wav'));
+  const player = useAudioPlayer(require('./assets/calm-music.wav'));
 
   useEffect(() => {
     (async () => {
